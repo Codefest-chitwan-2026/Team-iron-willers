@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, FileText, HelpCircle, Calendar, Layers, Bookmark, Compass, Video, ExternalLink, Download, Copy, Check, Eye, X, Filter, Search, Sparkles } from 'lucide-react';
+import LottieSticker from '../components/LottieSticker';
+import pikachuAnimation from '../lottie/Pikachu.json';
+import searchDuckAnimation from '../lottie/searchduck.json';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8787';
 
@@ -79,7 +82,6 @@ const Resources = ({ isOnline = true }) => {
             </p>
           </div>
 
-          {/* Class Level Selector Pills */}
           <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-primary)', padding: '4px', borderRadius: '12px', border: '1px solid var(--card-border)' }}>
             {[
               { id: 'all', label: 'All Classes' },
@@ -103,7 +105,6 @@ const Resources = ({ isOnline = true }) => {
           </div>
         </div>
 
-        {/* Search Bar & Category Reset */}
         <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: '200px', position: 'relative' }}>
             <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
@@ -113,8 +114,13 @@ const Resources = ({ isOnline = true }) => {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="input-dark"
-              style={{ paddingLeft: '40px', borderRadius: '12px' }}
+              style={{ paddingLeft: '40px', paddingRight: searchQuery.trim() ? '46px' : '14px', borderRadius: '12px' }}
             />
+            {searchQuery.trim() && (
+              <div style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', width: '34px', height: '34px', pointerEvents: 'none', opacity: 0.9 }}>
+                <LottieSticker data={searchDuckAnimation} style={{ width: '34px', height: '34px' }} />
+              </div>
+            )}
           </div>
 
           {selectedCategory && (
@@ -129,7 +135,6 @@ const Resources = ({ isOnline = true }) => {
         </div>
       </div>
 
-      {/* OVERVIEW GRID (2 per row on Mobile!) */}
       {!selectedCategory && !searchQuery.trim() && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -186,7 +191,6 @@ const Resources = ({ isOnline = true }) => {
         </div>
       )}
 
-      {/* ITEM LIST (When category or search query is active) */}
       {(selectedCategory || searchQuery.trim()) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -199,8 +203,10 @@ const Resources = ({ isOnline = true }) => {
           </div>
 
           {filteredResources.length === 0 ? (
-            <div className="glass-card" style={{ padding: '40px', textAlign: 'center' }}>
-              <FileText size={36} color="var(--text-muted)" style={{ margin: '0 auto 12px auto', display: 'block', opacity: 0.5 }} />
+            <div className="glass-card" style={{ padding: '36px 24px', textAlign: 'center' }}>
+              <div style={{ width: '110px', height: '110px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px auto' }}>
+                <LottieSticker data={pikachuAnimation} style={{ width: '110px', height: '110px' }} />
+              </div>
               <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>No Resources Found</h4>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
                 {searchQuery.trim() ? `No materials matching "${searchQuery}"` : 'No study materials added to this section yet.'}
@@ -275,7 +281,6 @@ const Resources = ({ isOnline = true }) => {
         </div>
       )}
 
-      {/* PREVIEW MODAL FOR PDF / YOUTUBE VIDEO */}
       {previewItem && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,

@@ -1,15 +1,24 @@
 import React from 'react';
-import { Home, BookOpen, Compass, User, Radio, FolderOpen } from 'lucide-react';
+import { Home, BookOpen, Compass, User, Radio, FolderOpen, QrCode, Gamepad2 } from 'lucide-react';
 
-const FloatingNavbar = ({ activeTab, setActiveTab, hasLiveNotification = false }) => {
-  const navItems = [
+const FloatingNavbar = ({ activeTab, setActiveTab, hasLiveNotification = false, offlineMode = false }) => {
+  const fullItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'simulation', label: 'Labs', icon: Compass },
     { id: 'resources', label: 'Library', icon: FolderOpen },
     { id: 'quiz', label: 'Quiz', icon: BookOpen },
+    { id: 'game', label: 'Games', icon: Gamepad2 },
     { id: 'live', label: 'Live', icon: Radio, hasBadge: hasLiveNotification },
     { id: 'profile', label: 'Profile', icon: User },
   ];
+
+  const offlineItems = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'simulation', label: 'Labs', icon: Compass },
+    { id: 'qr', label: 'QR Quiz', icon: QrCode },
+  ];
+
+  const navItems = offlineMode ? offlineItems : fullItems;
 
   return (
     <nav className="floating-nav">

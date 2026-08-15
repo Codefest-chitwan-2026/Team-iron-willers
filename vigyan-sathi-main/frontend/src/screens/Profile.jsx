@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Calendar, CheckCircle } from 'lucide-react';
+import { Calendar, CheckCircle, LogOut, KeyRound } from 'lucide-react';
+import { getUser } from '../lib/api';
 
-const Profile = ({ username, setUsername, scores = [] }) => {
+const Profile = ({ username, setUsername, scores = [], onLogout }) => {
   const [tempName, setTempName] = useState(username || '');
   const [saveMsg, setSaveMsg] = useState('');
+  const me = getUser();
 
   const totalQuizzes = scores.length;
   const avgScore = totalQuizzes > 0 ? Math.round(scores.reduce((a, c) => a + c.score, 0) / totalQuizzes) : 0;
@@ -39,6 +41,16 @@ const Profile = ({ username, setUsername, scores = [] }) => {
           <div>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{username || 'Explorer'}</h3>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Nepal Class 11/12 Science Student</span>
+            {me && (
+              <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                <span style={{ fontSize: '0.72rem', color: 'var(--accent-blue)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <KeyRound size={12} /> ID: {me.student_id}
+                </span>
+                {me.class_level && (
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Class {me.class_level}{me.section ? ` · Section ${me.section}` : ''}</span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -54,6 +66,12 @@ const Profile = ({ username, setUsername, scores = [] }) => {
           )}
           <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center' }}>Save Profile</button>
         </form>
+
+        {onLogout && (
+          <button onClick={onLogout} className="btn-outline" style={{ width: '100%', justifyContent: 'center', marginTop: '14px', color: 'var(--accent-rose)', borderColor: 'rgba(239, 68, 68, 0.3)', background: 'rgba(239, 68, 68, 0.08)' }}>
+            <LogOut size={16} /> Logout & Sign Out
+          </button>
+        )}
       </div>
 
       {/* Stats Cards */}

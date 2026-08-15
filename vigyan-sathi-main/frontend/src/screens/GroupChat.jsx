@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Send, Image, X, WifiOff, MessageCircle, Users, Megaphone, Loader, ChevronDown } from 'lucide-react';
+import { Send, Image, X, WifiOff, Users, Megaphone, Loader, ChevronDown } from 'lucide-react';
 import LottieRaw from 'lottie-react';
-import offlineDuckAnimation from '../../public/lottie/offlineduck.json';
+import offlineDuckAnimation from '../lottie/offlineduck.json';
+import LottieSticker from '../components/LottieSticker';
+import pikachuAnimation from '../lottie/Pikachu.json';
 const Lottie = LottieRaw.default || LottieRaw;
 const offlineDuckData = offlineDuckAnimation.default || offlineDuckAnimation;
 
@@ -127,7 +129,7 @@ const GroupChat = ({ username = 'Student', isOnline = false, broadcasts = [] }) 
     try {
       await fetch(`${API_BASE}/api/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(localStorage.getItem('vigyansathi_token') ? { Authorization: `Bearer ${localStorage.getItem('vigyansathi_token')}` } : {}) },
         body: JSON.stringify({
           username,
           message: input.trim(),
@@ -211,8 +213,10 @@ const GroupChat = ({ username = 'Student', isOnline = false, broadcasts = [] }) 
         }}
       >
         {allMessages.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '40px 0' }}>
-            <MessageCircle size={32} color="var(--text-muted)" style={{ margin: '0 auto 8px auto', display: 'block', opacity: 0.5 }} />
+          <div style={{ textAlign: 'center', padding: '32px 0' }}>
+            <div style={{ width: '96px', height: '96px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px auto' }}>
+              <LottieSticker data={pikachuAnimation} style={{ width: '96px', height: '96px' }} />
+            </div>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>No messages yet. Start the discussion!</p>
           </div>
         )}

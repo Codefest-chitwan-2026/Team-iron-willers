@@ -1,9 +1,22 @@
-import React from 'react';
-import { ArrowRight, BookOpen, Compass, Award, Zap, FolderOpen } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { ArrowRight, BookOpen, Compass, Award, Zap, FolderOpen, Trophy } from 'lucide-react';
 
 const Home = ({ setActiveTab, username, scores = [], questions = [] }) => {
   const totalQ = scores.length;
   const high = totalQ > 0 ? Math.max(...scores.map(s => s.score)) : 0;
+
+  const leaderboard = useMemo(() => {
+    const totals = {};
+    scores.forEach(s => {
+      const name = (s.student || 'Anonymous').trim();
+      totals[name] = (totals[name] || 0) + (Number(s.score) || 0);
+    });
+    return Object.entries(totals)
+      .map(([student, points]) => ({ student, points }))
+      .sort((a, b) => b.points - a.points);
+  }, [scores]);
+
+  const myIndex = leaderboard.findIndex(e => e.student === username);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -49,22 +62,39 @@ const Home = ({ setActiveTab, username, scores = [], questions = [] }) => {
         })}
       </div>
 
-      {/* Recent Scores */}
+      {/* Quiz Online Leaderboard */}
       <div className="glass-card" style={{ padding: '20px' }}>
-        <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 14px 0' }}>Recent Student Scores</h3>
-        {scores.length === 0 ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+          <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ width: '30px', height: '30px', borderRadius: '10px', background: 'var(--bg-primary)', border: '1.5px solid var(--card-border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Trophy size={15} color="var(--accent-blue)" />
+            </span>
+            Quiz Online Leaderboard
+          </h3>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            {leaderboard.length} students ranked{myIndex !== -1 ? ` · Your Rank #${myIndex + 1}` : ''}
+          </span>
+        </div>
+
+        {leaderboard.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', textAlign: 'center', padding: '20px 0' }}>No quiz scores recorded yet. Take a quiz to get started!</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {scores.slice(0, 5).map(s => (
-              <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--card-border)' }}>
-                <div>
-                  <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)' }}>{s.student}</span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginLeft: '10px' }}>{s.date}</span>
+            {leaderboard.slice(0, 10).map((entry, i) => {
+              const isMe = entry.student === username;
+              return (
+                <div key={entry.student} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '12px', background: 'var(--bg-primary)', border: isMe ? '1px solid rgba(37, 99, 235, 0.35)' : '1px solid var(--card-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ width: '28px', height: '28px', borderRadius: '9px', background: i === 0 ? 'rgba(37, 99, 235, 0.1)' : 'var(--glass-inner-bg)', border: i === 0 ? '1px solid rgba(37, 99, 235, 0.3)' : '1px solid var(--glass-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 800, color: i === 0 ? 'var(--accent-blue)' : 'var(--text-muted)' }}>#{i + 1}</span>
+                    <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {entry.student}
+                      {isMe && <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', marginLeft: '8px' }}>(You)</span>}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>{entry.points} pts</span>
                 </div>
-                <span style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>+{s.score} pts</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

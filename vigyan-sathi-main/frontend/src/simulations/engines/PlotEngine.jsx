@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
 
-
 const PlotEngine = ({ draw, running = true, resetKey = 0, params = {}, height = 340, xRange = [-10, 10], yRange = [-10, 10] }) => {
   const canvasRef = useRef(null);
   const paramsRef = useRef(params);

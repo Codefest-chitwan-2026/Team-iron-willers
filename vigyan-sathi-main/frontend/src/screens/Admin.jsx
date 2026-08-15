@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, ShieldCheck, Database, Award, Sparkles, Loader, CheckCircle, Lock, LogOut, Settings, QrCode, Key, Eye, EyeOff, Megaphone, Trophy, Send, BarChart3, Medal, ChevronDown, ChevronUp, FolderOpen, BookOpen, FileText, Video, ExternalLink, MessageSquare, RotateCcw } from 'lucide-react';
+import { Plus, Trash2, ShieldCheck, Database, Award, Sparkles, Loader, CheckCircle, Lock, LogOut, Settings, QrCode, Key, Eye, EyeOff, Megaphone, Trophy, Send, BarChart3, Medal, ChevronDown, ChevronUp, FolderOpen, BookOpen, FileText, Video, ExternalLink, MessageSquare, RotateCcw, Users, Download, FileSpreadsheet, FileText as FileDoc } from 'lucide-react';
 import { QuizBuilder } from './QuickQuiz';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8787';
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import { API_BASE } from '../lib/api';
 
 const RESOURCE_CATEGORIES = [
   { id: 'books', name: 'Books' },
@@ -16,13 +16,21 @@ const RESOURCE_CATEGORIES = [
 ];
 
 const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, onGenerateAI, isOnline = false }) => {
-  // Auth state
+  // Auth state (server-side JWT)
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('vigyansathi_admin_auth') === 'true';
+    return !!localStorage.getItem('vigyansathi_admin_token');
   });
   const [loginUser, setLoginUser] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const adminToken = localStorage.getItem('vigyansathi_admin_token') || '';
+  const adminHeaders = (extra = {}) => ({
+    'Content-Type': 'application/json',
+    ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+    ...extra,
+  });
 
   const [activeSubTab, setActiveSubTab] = useState('questions');
   
@@ -46,7 +54,6 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   const [streamingStatus, setStreamingStatus] = useState('');
 
   // Settings state
-
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState('');
@@ -105,16 +112,23 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   };
 
   // Chat Clear state & handler
-
   const [chatClearLoading, setChatClearLoading] = useState(false);
   const [chatClearMsg, setChatClearMsg] = useState('');
 
+  // Delete confirmation state (driven by the animated duckdelete Modal)
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const confirmDelete = () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    target?.onConfirm?.();
+  };
+
   const handleClearAllChat = async () => {
-    if (!window.confirm('Are you sure you want to delete ALL chat messages, quiz alerts, and announcements? This cannot be undone.')) return;
     setChatClearLoading(true);
     setChatClearMsg('');
     try {
-      const res = await fetch(`${API_BASE}/api/chat`, { method: 'DELETE' });
+      const res = await fetch(`${API_BASE}/api/chat`, { method: 'DELETE', headers: adminHeaders() });
       if (res.ok) {
         setChatClearMsg('All chat messages, quiz alerts, and announcements cleared successfully!');
         fetchAdminBroadcasts();
@@ -129,16 +143,14 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   };
 
   // Score Reset state & handler
-
   const [scoresResetLoading, setScoresResetLoading] = useState(false);
   const [scoresResetMsg, setScoresResetMsg] = useState('');
 
   const handleResetAllScores = async () => {
-    if (!window.confirm('Are you sure you want to reset and delete ALL recorded student quiz scores? This cannot be undone.')) return;
     setScoresResetLoading(true);
     setScoresResetMsg('');
     try {
-      const res = await fetch(`${API_BASE}/api/scores`, { method: 'DELETE' });
+      const res = await fetch(`${API_BASE}/api/scores`, { method: 'DELETE', headers: adminHeaders() });
       if (res.ok) {
         localStorage.removeItem('vigyansathi_scores');
         setScoresResetMsg('All student quiz scores reset successfully!');
@@ -154,7 +166,6 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   };
 
   // Broadcast state
-
   const [broadcastMsg, setBroadcastMsg] = useState('');
   const [broadcastType, setBroadcastType] = useState('info');
   const [broadcastLoading, setBroadcastLoading] = useState(false);
@@ -162,7 +173,6 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   const [broadcastList, setBroadcastList] = useState([]);
 
   // Competition state
-
   const [compTitle, setCompTitle] = useState('');
   const [compTimer, setCompTimer] = useState(10);
   const [compLoading, setCompLoading] = useState(false);
@@ -173,7 +183,6 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
 
   // Resources state
-
   const [resTitle, setResTitle] = useState('');
   const [resDesc, setResDesc] = useState('');
   const [resLink, setResLink] = useState('');
@@ -184,28 +193,25 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   const [resResult, setResResult] = useState('');
   const [resourcesList, setResourcesList] = useState([]);
 
-  const fetchAdminBroadcasts = async () => {
-    if (!isOnline) return;
-    try {
-      const res = await fetch(`${API_BASE}/api/broadcast`);
-      if (res.ok) setBroadcastList(await res.json());
-    } catch (e) {}
-  };
+  // Students / Accounts state
+  const [studentName, setStudentName] = useState('');
+  const [studentClass, setStudentClass] = useState('11');
+  const [studentSection, setStudentSection] = useState('A');
+  const [studentRole, setStudentRole] = useState('student');
+  const [regLoading, setRegLoading] = useState(false);
+  const [regResult, setRegResult] = useState('');
+  const [createdAccount, setCreatedAccount] = useState(null);
+  const [usersList, setUsersList] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
 
-  const fetchAdminCompetitions = async () => {
+  const fetchAdminUsers = async () => {
     if (!isOnline) return;
+    setUsersLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/competitions`);
-      if (res.ok) setCompetitionList(await res.json());
+      const res = await fetch(`${API_BASE}/api/auth/users`, { headers: adminHeaders() });
+      if (res.ok) setUsersList(await res.json());
     } catch (e) {}
-  };
-
-  const fetchAdminResources = async () => {
-    if (!isOnline) return;
-    try {
-      const res = await fetch(`${API_BASE}/api/resources`);
-      if (res.ok) setResourcesList(await res.json());
-    } catch (e) {}
+    setUsersLoading(false);
   };
 
   useEffect(() => {
@@ -213,22 +219,135 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
       fetchAdminBroadcasts();
       fetchAdminCompetitions();
       fetchAdminResources();
+      fetchAdminUsers();
     }
   }, [isAuthenticated, activeSubTab]);
 
-  const handleLogin = (e) => {
+  const handleRegisterUser = async (e) => {
     e.preventDefault();
-    if (loginUser === 'admin' && loginPass === 'admin123') {
-      localStorage.setItem('vigyansathi_admin_auth', 'true');
+    if (!studentName.trim()) {
+      setRegResult('Please enter the student name.');
+      return;
+    }
+    setRegLoading(true);
+    setRegResult('');
+    setCreatedAccount(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/register`, {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({
+          name: studentName.trim(),
+          role: studentRole,
+          class_level: studentRole === 'student' ? studentClass : '',
+          section: studentRole === 'student' ? studentSection : ''
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setCreatedAccount(data);
+        setRegResult(`✅ ${data.role === 'admin' ? 'Admin' : 'Student'} account created!`);
+        setStudentName('');
+        fetchAdminUsers();
+      } else {
+        setRegResult(`❌ ${data.error || 'Failed to create account.'}`);
+      }
+    } catch (err) {
+      setRegResult('❌ Network error while creating account.');
+    }
+    setRegLoading(false);
+    setTimeout(() => setRegResult(''), 6000);
+  };
+
+  const handleDeleteUser = async (id) => {
+    if (!isOnline) return;
+    try {
+      await fetch(`${API_BASE}/api/auth/users/${id}`, { method: 'DELETE', headers: adminHeaders() });
+      fetchAdminUsers();
+    } catch (e) {}
+  };
+
+  const handleExport = (format) => {
+    if (!isOnline) return;
+    const token = adminToken;
+    fetch(`${API_BASE}/api/auth/export?format=${format}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => {
+        if (!res.ok) throw new Error('export failed');
+        return res.blob();
+      })
+      .then(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = format === 'doc' ? 'VigyanSathi-Students.doc' : 'VigyanSathi-Students.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      })
+      .catch(() => {});
+  };
+
+  const fetchAdminBroadcasts = async () => {
+    if (!isOnline) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/broadcast`, { headers: adminHeaders() });
+      if (res.ok) setBroadcastList(await res.json());
+    } catch (e) {}
+  };
+
+  const fetchAdminCompetitions = async () => {
+    if (!isOnline) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/competitions`, { headers: adminHeaders() });
+      if (res.ok) setCompetitionList(await res.json());
+    } catch (e) {}
+  };
+
+  const fetchAdminResources = async () => {
+    if (!isOnline) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/resources`, { headers: adminHeaders() });
+      if (res.ok) setResourcesList(await res.json());
+    } catch (e) {}
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    if (!loginUser.trim() || !loginPass) {
+      setAuthError('Please enter your Admin ID and password.');
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError('');
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: loginUser.trim(), password: loginPass })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAuthError(data.error || 'Invalid Admin ID or Password.');
+        setAuthLoading(false);
+        return;
+      }
+      if (data.user.role !== 'admin') {
+        setAuthError('This account is not an Admin account.');
+        setAuthLoading(false);
+        return;
+      }
+      localStorage.setItem('vigyansathi_admin_token', data.token);
       setIsAuthenticated(true);
       setAuthError('');
-    } else {
-      setAuthError('Invalid Admin Username or Password.');
+    } catch (err) {
+      setAuthError('Cannot reach backend server. Please ensure the API is online.');
     }
+    setAuthLoading(false);
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('vigyansathi_admin_auth');
+    localStorage.removeItem('vigyansathi_admin_token');
     setIsAuthenticated(false);
     setLoginUser('');
     setLoginPass('');
@@ -251,7 +370,6 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   };
 
   // AI Preview & Filter state
-
   const [aiPreviewList, setAiPreviewList] = useState([]);
   const [selectedAiIndices, setSelectedAiIndices] = useState([]);
   const [publishLoading, setPublishLoading] = useState(false);
@@ -326,7 +444,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
     try {
       const res = await fetch(`${API_BASE}/api/resources`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders(),
         body: JSON.stringify({
           title: resTitle.trim(),
           description: resDesc.trim(),
@@ -353,7 +471,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   const handleDeleteResource = async (id) => {
     if (!isOnline) return;
     try {
-      await fetch(`${API_BASE}/api/resources/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/api/resources/${id}`, { method: 'DELETE', headers: adminHeaders() });
       fetchAdminResources();
     } catch (e) {}
   };
@@ -365,7 +483,6 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   };
 
   // Broadcast Handler
-
   const handleBroadcast = async () => {
     if (!broadcastMsg.trim()) return;
     if (!isOnline) { setBroadcastResult('You must be online to broadcast.'); return; }
@@ -374,7 +491,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
     try {
       const res = await fetch(`${API_BASE}/api/broadcast`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders(),
         body: JSON.stringify({ message: broadcastMsg.trim(), type: broadcastType })
       });
       if (res.ok) {
@@ -394,13 +511,12 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   const handleDeleteBroadcast = async (id) => {
     if (!isOnline) return;
     try {
-      await fetch(`${API_BASE}/api/broadcast/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/api/broadcast/${id}`, { method: 'DELETE', headers: adminHeaders() });
       fetchAdminBroadcasts();
     } catch (err) {}
   };
 
   // Competition Handler
-
   const handleCreateCompetition = async () => {
     if (!compTitle.trim() || questions.length === 0) {
       setCompResult('Need a title and at least 1 question in the pool.');
@@ -412,7 +528,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
     try {
       const res = await fetch(`${API_BASE}/api/competition`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders(),
         body: JSON.stringify({
           title: compTitle.trim(),
           questions: JSON.stringify(questions),
@@ -426,7 +542,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
         try {
           await fetch(`${API_BASE}/api/broadcast`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: adminHeaders(),
             body: JSON.stringify({ message: `🏆 New Quiz Competition: "${compTitle.trim()}" — Go to Live Hub > Competition to join now!`, type: 'quiz' })
           });
         } catch (e) { /* silent */ }
@@ -443,7 +559,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
   const handleDeleteCompetition = async (id) => {
     if (!isOnline) return;
     try {
-      await fetch(`${API_BASE}/api/competition/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/api/competition/${id}`, { method: 'DELETE', headers: adminHeaders() });
       fetchAdminCompetitions();
     } catch (err) {}
   };
@@ -457,7 +573,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
     if (leaderboardData[compId]) return;
     setLeaderboardLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/competition/leaderboard?id=${compId}`);
+      const res = await fetch(`${API_BASE}/api/competition/leaderboard?id=${compId}`, { headers: adminHeaders() });
       if (res.ok) {
         const data = await res.json();
         setLeaderboardData(prev => ({ ...prev, [compId]: data }));
@@ -466,8 +582,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
     setLeaderboardLoading(false);
   };
 
-  //unauthenticated
-
+  // UNAUTHENTICATED: RENDER LOGIN GATE
   if (!isAuthenticated) {
     return (
       <div style={{ maxWidth: '420px', width: '100%', margin: '40px auto 0 auto' }}>
@@ -482,12 +597,12 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
           </div>
 
           <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>Teacher Admin Portal</h3>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 24px 0' }}>Enter confidential credentials to manage SQLite database</p>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 24px 0' }}>Enter your Admin ID and password (server-authenticated via JWT)</p>
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'left' }}>
             <div>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>Admin Username</label>
-              <input type="text" placeholder="admin" value={loginUser} onChange={e => setLoginUser(e.target.value)} className="input-dark" />
+              <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>Admin ID</label>
+              <input type="text" placeholder="ADM0001" value={loginUser} onChange={e => setLoginUser(e.target.value)} className="input-dark" />
             </div>
 
             <div>
@@ -497,8 +612,8 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
 
             {authError && <p style={{ fontSize: '0.8rem', color: 'var(--accent-rose)', margin: 0, textAlign: 'center' }}>{authError}</p>}
 
-            <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '12px', marginTop: '6px' }}>
-              Authenticate Admin
+            <button type="submit" disabled={authLoading} className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '12px', marginTop: '6px' }}>
+              {authLoading ? 'Authenticating...' : 'Authenticate Admin'}
             </button>
           </form>
         </div>
@@ -506,7 +621,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
     );
   }
 
-    //unauthenticated
+  // AUTHENTICATED: RENDER ADMIN CONTROL PANEL
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Top Header */}
@@ -530,10 +645,13 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
         </button>
       </div>
 
-          {/* Sub-tab Pills */}
+      {/* Sub-tab Pills */}
       <div className="pill-tabs" style={{ flexWrap: 'wrap' }}>
         <button onClick={() => setActiveSubTab('questions')} className={`pill-tab ${activeSubTab === 'questions' ? 'active' : ''}`}>
           <Database size={14} /> Questions ({questions.length})
+        </button>
+        <button onClick={() => setActiveSubTab('students')} className={`pill-tab ${activeSubTab === 'students' ? 'active' : ''}`}>
+          <Users size={14} /> Students & Admins ({usersList.length})
         </button>
         <button onClick={() => setActiveSubTab('resources')} className={`pill-tab ${activeSubTab === 'resources' ? 'active' : ''}`}>
           <FolderOpen size={14} /> Resources ({resourcesList.length})
@@ -558,8 +676,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
         </button>
       </div>
 
-      {/* subtab question management */}
-
+      {/* SUBTAB: QUESTION MANAGEMENT */}
       {activeSubTab === 'questions' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
           <div className="glass-card" style={{ padding: '20px' }}>
@@ -607,7 +724,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
                         ))}
                       </div>
                     </div>
-                    <button onClick={() => onDeleteQuestion(q.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}>
+                    <button onClick={() => setDeleteTarget({ title: 'Delete Question', message: `"${q.question}" will be permanently removed from the SQLite question bank.`, confirmLabel: 'Delete Question', onConfirm: () => onDeleteQuestion(q.id) })} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}>
                       <Trash2 size={16} color="var(--accent-rose)" />
                     </button>
                   </div>
@@ -618,8 +735,130 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
         </div>
       )}
 
-      {/* subtab resources */}
+      {/* SUBTAB: STUDENTS & ADMINS (LMS Accounts) */}
+      {activeSubTab === 'students' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+          <div className="glass-card" style={{ padding: '20px' }}>
+            <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 16px 0' }}>Add Student / Admin Account</h3>
+            <form onSubmit={handleRegisterUser} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Account Type</label>
+                <select value={studentRole} onChange={e => setStudentRole(e.target.value)} className="input-dark" style={{ cursor: 'pointer', marginTop: '4px' }}>
+                  <option value="student">Student</option>
+                  <option value="admin">Admin (Teacher)</option>
+                </select>
+              </div>
 
+              <div>
+                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Full Name *</label>
+                <input type="text" placeholder="e.g. Hemanta Bhattarai" value={studentName} onChange={e => setStudentName(e.target.value)} className="input-dark" style={{ marginTop: '4px' }} required />
+              </div>
+
+              {studentRole === 'student' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Class Level</label>
+                    <select value={studentClass} onChange={e => setStudentClass(e.target.value)} className="input-dark" style={{ cursor: 'pointer', marginTop: '4px' }}>
+                      <option value="11">Class 11</option>
+                      <option value="12">Class 12</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Section</label>
+                    <select value={studentSection} onChange={e => setStudentSection(e.target.value)} className="input-dark" style={{ cursor: 'pointer', marginTop: '4px' }}>
+                      {['A', 'B', 'C', 'D', 'E', 'F'].map(s => <option key={s} value={s}>Section {s}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {regResult && <p style={{ fontSize: '0.8rem', color: regResult.startsWith('✅') ? 'var(--accent-emerald)' : 'var(--accent-rose)', margin: 0 }}>{regResult}</p>}
+
+              <button type="submit" disabled={regLoading} className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: '8px' }}>
+                {regLoading ? <><Loader size={16} className="animate-spin" /> Creating...</> : <><Plus size={16} /> Generate Student ID & Password</>}
+              </button>
+            </form>
+
+            {/* Generated credentials */}
+            {createdAccount && (
+              <div style={{ marginTop: '16px', padding: '16px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.08)', border: '1.5px solid var(--accent-emerald)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
+                  <CheckCircle size={16} color="var(--accent-emerald)" />
+                  <span style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>Account Created — Share Credentials</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Student ID</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 800, fontFamily: 'monospace' }}>{createdAccount.student_id}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Default Password</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 800, fontFamily: 'monospace' }}>{createdAccount.default_password}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Role</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{createdAccount.role === 'admin' ? 'Admin' : 'Student'}</span>
+                  </div>
+                </div>
+                <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: '10px 0 0 0', lineHeight: 1.4 }}>
+                  The student will be asked to set a new password on first login.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="glass-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Registered Accounts</h3>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button onClick={() => handleExport('csv')} className="btn-outline" style={{ padding: '6px 12px', fontSize: '0.72rem' }} title="Export to Excel (CSV)">
+                  <FileSpreadsheet size={13} /> Excel
+                </button>
+                <button onClick={() => handleExport('doc')} className="btn-outline" style={{ padding: '6px 12px', fontSize: '0.72rem' }} title="Export to Word (.doc)">
+                  <FileDoc size={13} /> Word
+                </button>
+              </div>
+            </div>
+
+            {usersLoading ? (
+              <div style={{ textAlign: 'center', padding: '30px 0' }}>
+                <Loader size={18} className="animate-spin" color="var(--accent-blue)" />
+              </div>
+            ) : usersList.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', textAlign: 'center', padding: '30px 0' }}>No accounts created yet. Add your first student above.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '460px', overflowY: 'auto' }}>
+                {usersList.map(u => (
+                  <div key={u.id} style={{ padding: '12px', background: 'var(--bg-primary)', border: '1px solid var(--card-border)', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'monospace' }}>{u.student_id}</span>
+                        <span style={{ fontSize: '0.62rem', fontWeight: 800, textTransform: 'uppercase', padding: '2px 8px', borderRadius: '10px', background: u.role === 'admin' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(37, 99, 235, 0.12)', color: u.role === 'admin' ? 'var(--accent-amber)' : 'var(--accent-blue)' }}>
+                          {u.role}
+                        </span>
+                        {u.must_change_password === 1 && (
+                          <span style={{ fontSize: '0.62rem', fontWeight: 800, textTransform: 'uppercase', padding: '2px 8px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.12)', color: 'var(--accent-emerald)' }}>
+                            First login
+                          </span>
+                        )}
+                      </div>
+                      <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 2px 0' }}>{u.name}</h4>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        {u.role === 'admin' ? 'Teacher / Admin' : `Class ${u.class_level} · Section ${u.section}`} · {u.created_at?.slice(0, 10)}
+                      </span>
+                    </div>
+                    <button onClick={() => setDeleteTarget({ title: 'Delete Account', message: `"${u.name}" (${u.student_id}) will be permanently removed and will no longer be able to sign in.`, confirmLabel: 'Delete Account', onConfirm: () => handleDeleteUser(u.id) })} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} title="Delete Account">
+                      <Trash2 size={16} color="var(--accent-rose)" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB: RESOURCES MANAGEMENT */}
       {activeSubTab === 'resources' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
           <div className="glass-card" style={{ padding: '20px' }}>
@@ -690,7 +929,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
                       <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: '2px 0 2px 0' }}>{r.title}</h4>
                       <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', wordBreak: 'break-all' }}>{r.link}</span>
                     </div>
-                    <button onClick={() => handleDeleteResource(r.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} title="Delete Resource">
+                    <button onClick={() => setDeleteTarget({ title: 'Delete Resource', message: `"${r.title}" will be permanently removed from the Academic Library.`, confirmLabel: 'Delete Resource', onConfirm: () => handleDeleteResource(r.id) })} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} title="Delete Resource">
                       <Trash2 size={16} color="var(--accent-rose)" />
                     </button>
                   </div>
@@ -701,7 +940,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
         </div>
       )}
 
-            {/* subtab: scores */}
+      {/* SUBTAB: SCORES LOGS */}
       {activeSubTab === 'scores' && (
         <div className="glass-card" style={{ padding: '20px' }}>
           <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 16px 0' }}>Student Quiz Attempts Log</h3>
@@ -723,8 +962,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
         </div>
       )}
 
-      {/* subtab ai */}
-
+      {/* SUBTAB: AI GENERATOR */}
       {activeSubTab === 'ai' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '640px', width: '100%', margin: '0 auto' }}>
           <div className="glass-card">
@@ -781,7 +1019,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
             </div>
           </div>
 
-          {/* ai preview and filter card */}
+          {/* AI PREVIEW & FILTER CARD FOR ADMIN */}
           {aiPreviewList.length > 0 && (
             <div className="glass-card" style={{ padding: '24px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
@@ -858,13 +1096,12 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
         </div>
       )}
 
-      /* subtab qr quiz */
+      {/* SUBTAB: QR QUIZ BUILDER */}
       {activeSubTab === 'qrquiz' && (
         <QuizBuilder onBack={() => setActiveSubTab('questions')} />
       )}
 
-           {/* subtab broadcast */}
-
+      {/* SUBTAB: BROADCAST */}
       {activeSubTab === 'broadcast' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
           <div className="glass-card" style={{ padding: '24px' }}>
@@ -903,7 +1140,6 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
           </div>
 
           {/* Broadcast History & Delete */}
-
           <div className="glass-card" style={{ padding: '24px' }}>
             <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 16px 0' }}>Active & Past Broadcasts</h3>
             {broadcastList.length === 0 ? (
@@ -918,7 +1154,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
                       </span>
                       <p style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', margin: '2px 0 0 0' }}>{b.message}</p>
                     </div>
-                    <button onClick={() => handleDeleteBroadcast(b.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} title="Delete Broadcast">
+                    <button onClick={() => setDeleteTarget({ title: 'Delete Broadcast', message: `"${b.message}" will be permanently removed from all students.`, confirmLabel: 'Delete Broadcast', onConfirm: () => handleDeleteBroadcast(b.id) })} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} title="Delete Broadcast">
                       <Trash2 size={16} color="var(--accent-rose)" />
                     </button>
                   </div>
@@ -990,7 +1226,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
                             <BarChart3 size={14} />
                             {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                           </button>
-                          <button onClick={() => handleDeleteCompetition(c.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} title="Delete Competition">
+                          <button onClick={() => setDeleteTarget({ title: 'Delete Competition', message: `"${c.title}" and all of its student submissions will be permanently deleted.`, confirmLabel: 'Delete Competition', onConfirm: () => handleDeleteCompetition(c.id) })} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} title="Delete Competition">
                             <Trash2 size={16} color="var(--accent-rose)" />
                           </button>
                         </div>
@@ -1074,7 +1310,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
             )}
 
             <button
-              onClick={handleClearAllChat}
+              onClick={() => setDeleteTarget({ title: 'Clear All Chat Messages', message: 'This will permanently delete ALL chat messages, quiz alerts, and announcements. This cannot be undone.', confirmLabel: 'Clear All', onConfirm: handleClearAllChat })}
               disabled={chatClearLoading}
               className="btn-outline"
               style={{ width: '100%', justifyContent: 'center', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)', background: 'rgba(239, 68, 68, 0.08)' }}
@@ -1100,7 +1336,7 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
             )}
 
             <button
-              onClick={handleResetAllScores}
+              onClick={() => setDeleteTarget({ title: 'Reset All Student Quiz Scores', message: 'All recorded student quiz scores will be permanently deleted from the database and leaderboard. This cannot be undone.', confirmLabel: 'Reset Scores', onConfirm: handleResetAllScores })}
               disabled={scoresResetLoading}
               className="btn-outline"
               style={{ width: '100%', justifyContent: 'center', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.3)', background: 'rgba(245, 158, 11, 0.08)' }}
@@ -1110,6 +1346,16 @@ const Admin = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, o
           </div>
         </div>
       )}
+
+      {/* Animated Duck Delete Confirmation Dialog */}
+      <ConfirmDeleteModal
+        open={!!deleteTarget}
+        title={deleteTarget?.title}
+        message={deleteTarget?.message}
+        confirmLabel={deleteTarget?.confirmLabel}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

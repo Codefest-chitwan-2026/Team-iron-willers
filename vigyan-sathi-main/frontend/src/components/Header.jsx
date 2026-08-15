@@ -6,9 +6,7 @@ const Header = ({ username, onToggleSidebar, onSearchChange, searchQuery, theme 
 
   return (
     <header className="app-header">
-
-      /* Left Menu Button */
-
+      {/* Left Menu Button */}
       <button
         onClick={onToggleSidebar}
         className="btn-icon"
@@ -25,8 +23,7 @@ const Header = ({ username, onToggleSidebar, onSearchChange, searchQuery, theme 
         <Menu size={20} />
       </button>
 
-      /* Center Search Input Bar */
-
+      {/* Center Search Input Bar */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
@@ -57,8 +54,7 @@ const Header = ({ username, onToggleSidebar, onSearchChange, searchQuery, theme 
         />
       </div>
 
-      /* Online/Offline Status Indicator */
-
+      {/* Online/Offline Status Indicator */}
       <div
         title={isOnline ? 'Connected — Online features available' : 'Offline — Working locally'}
         style={{
@@ -86,8 +82,7 @@ const Header = ({ username, onToggleSidebar, onSearchChange, searchQuery, theme 
         </span>
       </div>
 
-      /* Right Theme Toggle Button (Light / Dark Mode) */
-      
+      {/* Right Theme Toggle Button (Light / Dark Mode) */}
       <button
         onClick={onToggleTheme}
         className="btn-icon"

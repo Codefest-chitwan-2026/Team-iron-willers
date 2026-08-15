@@ -1,4 +1,4 @@
-a# Root gitignore for VigyanSathi
+# Root gitignore for VigyanSathi
 node_modules/
 .wrangler/
 dist/

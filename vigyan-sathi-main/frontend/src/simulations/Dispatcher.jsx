@@ -1,6 +1,9 @@
 import React, { useState, Suspense } from 'react';
 import { Play, Pause, RotateCcw, X, FlaskConical, TestTube, Beaker, Maximize2, Minimize2, Loader, Zap, Compass } from 'lucide-react';
 import { SIMS, getSimComponent } from './registry';
+import LottieSticker from '../components/LottieSticker';
+import pikachuAnimation from '../lottie/Pikachu.json';
+import searchDuckAnimation from '../lottie/searchduck.json';
 
 const buildDefaultParams = (controls = []) => controls.reduce((acc, c) => ({ ...acc, [c.key]: c.default }), {});
 
@@ -40,7 +43,6 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
   const toggleFullscreen = () => setIsFullscreen((v) => !v);
 
   // Search matches across all subjects, otherwise show the selected subject.
-
   const query = (searchQuery || '').toLowerCase();
   const filteredSims = query
     ? Object.values(SIMS).flat().filter((s) => s.label.toLowerCase().includes(query))
@@ -53,7 +55,7 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      /* Subject (Physics, Chemistry, Mathematics) */
+      {/* Subject Filter Pills (Physics, Chemistry, Mathematics) */}
       {!query && (
         <div className="pill-tabs" style={{ width: '100%', justifyContent: 'flex-start' }}>
           {[
@@ -85,11 +87,25 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
         </div>
       )}
 
-     
+      {/* Global Search Banner */}
+      {query && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--glass-inner-bg)', border: '1px solid var(--glass-border)', borderRadius: '14px' }}>
+          <div style={{ width: '36px', height: '36px', flexShrink: 0 }}>
+            <LottieSticker data={searchDuckAnimation} style={{ width: '36px', height: '36px' }} />
+          </div>
+          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+            Searching <strong style={{ color: 'var(--accent-blue)' }}>"{searchQuery}"</strong> across Physics, Chemistry & Maths labs…
+          </span>
+        </div>
+      )}
+
+      {/* Simulation Soundboard Grid (2 per row on Mobile, 4 on Desktop) */}
       <div className="sim-grid stagger" key={query ? 'search' : subject}>
         {filteredSims.length === 0 ? (
-          <div className="glass-card" style={{ gridColumn: '1 / -1', padding: '40px', textAlign: 'center' }}>
-            <Compass size={36} color="var(--text-muted)" style={{ margin: '0 auto 12px auto', display: 'block', opacity: 0.5 }} />
+          <div className="glass-card" style={{ gridColumn: '1 / -1', padding: '36px 24px', textAlign: 'center' }}>
+            <div style={{ width: '110px', height: '110px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px auto' }}>
+              <LottieSticker data={pikachuAnimation} style={{ width: '110px', height: '110px' }} />
+            </div>
             <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>No Simulations Found</h4>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
               No laboratory experiments matching your search query.
@@ -100,7 +116,7 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
             const Icon = s.icon;
             return (
               <div key={s.id} className="sim-card" onClick={() => openSim(s)}>
-                /* Absolutely positioned live badge */
+                {/* Absolutely positioned live badge */}
                 {s.interactive && (
                   <span className="sim-badge">
                     <Zap size={9} strokeWidth={2.5} /> Live
@@ -125,8 +141,7 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
         )}
       </div>
 
-      /* Dedicated Interactive Simulation Modal */
-
+      {/* Dedicated Interactive Simulation Modal */}
       {activeSim && (
         <div className="modal-backdrop" onClick={closeSim}>
           <div className={`modal-container ${isFullscreen ? 'fullscreen' : ''}`} onClick={(e) => e.stopPropagation()}>
@@ -166,8 +181,7 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
                 </Suspense>
               )}
 
-              /* Simulation Controls Toolbar */
-
+              {/* Simulation Controls Toolbar */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', background: 'var(--card-bg)', padding: '16px', borderRadius: '16px', border: '1px solid var(--card-border)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                   <div style={{ display: 'flex', gap: '8px' }}>
@@ -189,8 +203,7 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
                   </div>
                 </div>
 
-                /* Parameter Sliders */
-                
+                {/* Parameter Sliders */}
                 {(activeSim.controls || []).length > 0 && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--card-border)' }}>
                     {activeSim.controls.map((c) => (

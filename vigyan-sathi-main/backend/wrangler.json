@@ -5,6 +5,9 @@
   "ai": {
     "binding": "AI"
   },
+  "vars": {
+    "JWT_SECRET": "vigyansathi-super-secret-2026"
+  },
   "d1_databases": [
     {
       "binding": "DB",

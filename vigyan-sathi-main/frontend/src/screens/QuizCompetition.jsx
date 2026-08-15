@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Timer, Trophy, Play, CheckCircle, XCircle, ChevronRight, WifiOff, Zap, Crown, Medal } from 'lucide-react';
 import LottieRaw from 'lottie-react';
-import offlineDuckAnimation from '../../public/lottie/offlineduck.json';
-import duckWinAnimation from '../../public/lottie/duckwin.json';
+import offlineDuckAnimation from '../lottie/offlineduck.json';
+import duckWinAnimation from '../lottie/duckwin.json';
+import LottieSticker from '../components/LottieSticker';
+import pikachuAnimation from '../lottie/Pikachu.json';
 const Lottie = LottieRaw.default || LottieRaw;
 const offlineDuckData = offlineDuckAnimation.default || offlineDuckAnimation;
 const duckWinData = duckWinAnimation.default || duckWinAnimation;
@@ -100,9 +102,10 @@ const QuizCompetition = ({ username = 'Student', isOnline = false }) => {
     // Submit score to backend
     if (isOnline) {
       try {
+        const token = localStorage.getItem('vigyansathi_token');
         await fetch(`${API_BASE}/api/competition/submit`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           body: JSON.stringify({ competition_id: competition.id, student: username, score })
         });
       } catch (err) {
@@ -147,8 +150,10 @@ const QuizCompetition = ({ username = 'Student', isOnline = false }) => {
             </button>
           </div>
         ) : (
-          <div className="glass-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
-            <Trophy size={32} color="var(--text-muted)" style={{ margin: '0 auto 12px auto', display: 'block', opacity: 0.5 }} />
+          <div className="glass-card" style={{ padding: '32px 24px', textAlign: 'center' }}>
+            <div style={{ width: '100px', height: '100px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px auto' }}>
+              <LottieSticker data={pikachuAnimation} style={{ width: '100px', height: '100px' }} />
+            </div>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px 0' }}>No Active Competition</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
               Wait for your teacher to start a quiz competition from the Admin Panel.

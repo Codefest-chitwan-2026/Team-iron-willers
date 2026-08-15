@@ -2,10 +2,9 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Plus, Trash2, QrCode, Camera, X, Download, Play, CheckCircle, XCircle, ChevronRight, ChevronUp, ChevronDown, Timer, ArrowLeft, Swords, Trophy, Crown, Award } from 'lucide-react';
 import QRCode from 'qrcode';
 import LottieRaw from 'lottie-react';
-import duckWinAnimation from '../../public/lottie/duckwin.json';
+import duckWinAnimation from '../lottie/duckwin.json';
 const Lottie = LottieRaw.default || LottieRaw;
 const duckWinData = duckWinAnimation.default || duckWinAnimation;
-
 
 
 const compressPayload = (obj) => {
@@ -52,8 +51,7 @@ const saveResult = (result) => {
 };
 
 
-//teacher builder
-
+//  TEACHER BUILDER 
 const QuizBuilder = ({ onBack }) => {
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('Physics');
@@ -235,8 +233,7 @@ const QuizBuilder = ({ onBack }) => {
 };
 
 
-// student scanner and quiz player
-
+// STUDENT SCANNER + QUIZ PLAYER
 const QuizScanner = ({ onBack, username }) => {
   const [mode, setMode] = useState('scan');
   const [quizData, setQuizData] = useState(null);
@@ -487,7 +484,7 @@ const QuizScanner = ({ onBack, username }) => {
     );
   }
 
-  // ---- PLAY MODE ----
+  
   if (mode === 'play' && quizData) {
     const q = quizData.questions[currentIdx];
     const isLast = currentIdx === quizData.questions.length - 1;
@@ -539,7 +536,7 @@ const QuizScanner = ({ onBack, username }) => {
     );
   }
 
-  // ---- RESULT MODE ----
+  //RESULT MODE
   if (mode === 'result' && result) {
     const isChallenge = quizData?.type === 'challenge';
     const challengerName = quizData?.challenger || 'Challenger';
@@ -679,8 +676,7 @@ const QuizScanner = ({ onBack, username }) => {
 };
 
 
-// main QuickQuiz component 
-
+// main quiz component
 const QuickQuiz = ({ mode = 'student', username = 'Explorer' }) => {
   if (mode === 'teacher') {
     return <QuizBuilder onBack={() => {}} />;

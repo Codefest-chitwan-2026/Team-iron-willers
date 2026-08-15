@@ -1,15 +1,24 @@
 import React from 'react';
-import { Home, BookOpen, Compass, User, Award, Zap, FlaskConical, Beaker, X, Radio, FolderOpen } from 'lucide-react';
+import { Home, BookOpen, Compass, User, Award, Zap, FlaskConical, Beaker, X, Radio, FolderOpen, QrCode, Gamepad2 } from 'lucide-react';
 
-const Sidebar = ({ activeTab, setActiveTab, username, scores = [], isOpen, onClose }) => {
-  const menuItems = [
+const Sidebar = ({ activeTab, setActiveTab, username, scores = [], isOpen, onClose, offlineMode = false }) => {
+  const fullMenuItems = [
     { id: 'home', label: 'Dashboard', icon: Home },
     { id: 'simulation', label: '2D and 3D Simulations ', icon: Compass },
     { id: 'resources', label: 'Academic Resources', icon: FolderOpen },
     { id: 'quiz', label: 'AI Science Quiz', icon: BookOpen },
+    { id: 'game', label: 'Games', icon: Gamepad2 },
     { id: 'live', label: 'Live Hub', icon: Radio },
     { id: 'profile', label: 'Student Profile', icon: User },
   ];
+
+  const offlineMenuItems = [
+    { id: 'home', label: 'Dashboard', icon: Home },
+    { id: 'simulation', label: '2D and 3D Simulations ', icon: Compass },
+    { id: 'qr', label: 'QR Quiz Center', icon: QrCode },
+  ];
+
+  const menuItems = offlineMode ? offlineMenuItems : fullMenuItems;
 
   const highscore = scores.length > 0 ? Math.max(...scores.map(s => s.score)) : 0;
 
@@ -90,8 +99,7 @@ const Sidebar = ({ activeTab, setActiveTab, username, scores = [], isOpen, onClo
           </div>
         </div>
 
-        /* User Card */
-
+        {/* User Card */}
         <div style={{
           padding: '12px 14px', borderRadius: '16px',
           border: '1px solid var(--glass-border)', background: 'var(--glass-inner-bg)',

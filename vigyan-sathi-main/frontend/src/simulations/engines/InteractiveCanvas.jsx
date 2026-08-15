@@ -10,14 +10,11 @@ const InteractiveCanvas = ({
   const envRef = useRef({ W: 0, H: 0, dt: 0, pointer: { x: 0, y: 0, down: false } });
 
   // Keep the latest callbacks in refs so the render loop is set up once.
-
   const cbRef = useRef({});
   cbRef.current = { onInit, onFrame, onDraw, onPointer };
   const runningRef = useRef(running);
   runningRef.current = running;
 
-  // (Re)initialise the simulation state on mount and on resetKey change.
-  
   useEffect(() => {
     const canvas = canvasRef.current;
     const rect = canvas.getBoundingClientRect();

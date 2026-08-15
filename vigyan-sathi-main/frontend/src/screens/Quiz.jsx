@@ -3,7 +3,7 @@ import { ChevronRight, Sparkles, Loader, BookOpen, QrCode, Download, X, Swords, 
 import QRCode from 'qrcode';
 import { QuizScanner, compressPayload } from './QuickQuiz';
 import LottieRaw from 'lottie-react';
-import duckWinAnimation from '../../public/lottie/duckwin.json';
+import duckWinAnimation from '../lottie/duckwin.json';
 const Lottie = LottieRaw.default || LottieRaw;
 const duckWinData = duckWinAnimation.default || duckWinAnimation;
 
@@ -218,7 +218,7 @@ const Quiz = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, on
         </button>
       </div>
 
-      {/* STUDENT VIEW*/}
+      {/* ===== STUDENT VIEW ===== */}
       {roleTab === 'student' && (
         <div style={{ maxWidth: '640px', width: '100%', margin: '0 auto' }}>
           {!quizStarted && !quizFinished && (
@@ -449,12 +449,12 @@ const Quiz = ({ questions = [], scores = [], onAddQuestion, onDeleteQuestion, on
         </div>
       )}
 
-      {/* QR SCAN VIEW */}
+      {/* qr scan view*/}
       {roleTab === 'qrscan' && (
         <QuizScanner onBack={() => setRoleTab('student')} username={username} />
       )}
 
-      {/*AI GENERATE VIEW */}
+      {/* ai generate view */}
       {roleTab === 'ai' && (
         <div style={{ maxWidth: '520px', width: '100%', margin: '0 auto' }}>
           <div className="glass-card" style={{ padding: '24px' }}>

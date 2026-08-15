@@ -35,8 +35,7 @@ const LottiePlayer = ({ url, fallbackSvg, className = 'w-12 h-12' }) => {
     );
   }
 
-  //animated fallback SVGs if offline/error/loading
-
+  // Beautiful animated fallback SVGs if offline/error/loading
   return (
     <div className={`${className} flex items-center justify-center`}>
       {fallbackSvg || (

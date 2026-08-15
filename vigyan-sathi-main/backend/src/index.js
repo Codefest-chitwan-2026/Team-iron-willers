@@ -457,16 +457,96 @@ const swaggerHtml = `<!DOCTYPE html>
 </body>
 </html>`;
 
+const b64url = (str) => btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function signJwt(payload, secret) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = b64url(JSON.stringify(payload));
+  const data = `${header}.${body}`;
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(data));
+  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${data}.${sigB64}`;
+}
+
+async function verifyJwt(token, secret) {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [header, body, sig] = parts;
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    const sigBytes = Uint8Array.from(atob(sig.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const valid = await crypto.subtle.verify('HMAC', key, sigBytes, enc.encode(`${header}.${body}`));
+    if (!valid) return null;
+    return JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
+  } catch (e) {
+    return null;
+  }
+}
+
+async function hashPassword(password, salt) {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' },
+    keyMaterial,
+    256
+  );
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function randomSalt() {
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return [...arr].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function generateStudentId(prefix, count) {
+  return `${prefix}${String(count).padStart(4, '0')}`;
+}
+
+function generateDefaultPassword() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let pwd = '';
+  for (let i = 0; i < 8; i++) pwd += chars[Math.floor(Math.random() * chars.length)];
+  return pwd;
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function getAuthUser(request, env) {
+  const authHeader = request.headers.get('Authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (!token) return null;
+  const payload = await verifyJwt(token, env.JWT_SECRET || 'dev-secret');
+  if (!payload || !payload.userId) return null;
+  const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(payload.userId).first();
+  return user || null;
+}
+
+async function requireAdmin(request, env) {
+  const user = await getAuthUser(request, env);
+  if (!user || user.role !== 'admin') return null;
+  return user;
+}
+
 export default {
   async fetch(request, env) {
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
     };
 
             // Preflight requests
-
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders });
     }
@@ -475,7 +555,7 @@ export default {
     const path = url.pathname;
 
     try {
-        // docs route
+       // swagger api route
 
       if (path === "/docs" || path === "/swagger" || path === "/docs/") {
         return new Response(swaggerHtml, {
@@ -489,8 +569,262 @@ export default {
         });
       }
 
-        //questions (get)
-    
+      //auth- Creates default admin (admin/admin123)
+      if (path === "/api/auth/bootstrap" && request.method === "POST") {
+        const { results } = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").all();
+        if ((results[0]?.c || 0) > 0) {
+          return new Response(JSON.stringify({ error: "Users already exist" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const salt = randomSalt();
+        const hash = await hashPassword('admin123', salt);
+        await env.DB.prepare(
+          "INSERT INTO users (student_id, name, role, class_level, section, password_hash, salt, must_change_password, created_at) VALUES (?, ?, 'admin', '', '', ?, ?, 1, ?)"
+        ).bind('admin', 'Administrator', hash, salt, new Date().toISOString()).run();
+
+        return new Response(JSON.stringify({ success: true, message: "Default admin created (admin / admin123)" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+           // Student/Admin login with Student ID + password
+
+      if (path === "/api/auth/login" && request.method === "POST") {
+        const body = await request.json();
+        const { student_id, password } = body;
+
+        if (!student_id || !password) {
+          return new Response(JSON.stringify({ error: "Student ID and password are required" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+              // first run bootstrap - if no users exist, auto-create default admin (admin/admin123)
+
+        const count = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").first();
+        if ((count?.c || 0) === 0) {
+          const bsSalt = randomSalt();
+          const bsHash = await hashPassword('admin123', bsSalt);
+          await env.DB.prepare(
+            "INSERT INTO users (student_id, name, role, class_level, section, password_hash, salt, must_change_password, created_at) VALUES ('admin', 'Administrator', 'admin', '', '', ?, ?, 1, ?)"
+          ).bind(bsHash, bsSalt, new Date().toISOString()).run();
+        }
+
+        const user = await env.DB.prepare("SELECT * FROM users WHERE student_id = ?").bind(student_id).first();
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Invalid Student ID or password" }), {
+            status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const hash = await hashPassword(password, user.salt);
+        if (hash !== user.password_hash) {
+          return new Response(JSON.stringify({ error: "Invalid Student ID or password" }), {
+            status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const token = await signJwt({ userId: user.id, role: user.role, studentId: user.student_id }, env.JWT_SECRET || 'dev-secret');
+
+        return new Response(JSON.stringify({
+          token,
+          user: {
+            id: user.id,
+            student_id: user.student_id,
+            name: user.name,
+            role: user.role,
+            class_level: user.class_level,
+            section: user.section,
+            must_change_password: user.must_change_password === 1
+          }
+        }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+             // Must change default password 
+
+      if (path === "/api/auth/change-password" && request.method === "POST") {
+        const user = await getAuthUser(request, env);
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Unauthorized" }), {
+            status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const body = await request.json();
+        const { new_password } = body;
+        if (!new_password || new_password.length < 4) {
+          return new Response(JSON.stringify({ error: "Password must be at least 4 characters" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const salt = randomSalt();
+        const hash = await hashPassword(new_password, salt);
+        await env.DB.prepare("UPDATE users SET password_hash = ?, salt = ?, must_change_password = 0 WHERE id = ?")
+          .bind(hash, salt, user.id).run();
+
+        return new Response(JSON.stringify({ success: true, message: "Password updated successfully" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+            // get Current user info from token
+
+      if (path === "/api/auth/me" && request.method === "GET") {
+        const user = await getAuthUser(request, env);
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Unauthorized" }), {
+            status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        return new Response(JSON.stringify({
+          id: user.id, student_id: user.student_id, name: user.name, role: user.role,
+          class_level: user.class_level, section: user.section,
+          must_change_password: user.must_change_password === 1
+        }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+            // Admin adds a student or admin
+
+      if (path === "/api/auth/register" && request.method === "POST") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const body = await request.json();
+        const { name, role, class_level, section } = body;
+        if (!name || !name.trim()) {
+          return new Response(JSON.stringify({ error: "Student name is required" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const targetRole = role === 'admin' ? 'admin' : 'student';
+        const prefix = targetRole === 'admin' ? 'ADM' : 'STU';
+
+        const { results } = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").all();
+        const count = (results[0]?.c || 0) + 1;
+
+        const studentId = generateStudentId(prefix, count);
+        const defaultPassword = generateDefaultPassword();
+        const salt = randomSalt();
+        const hash = await hashPassword(defaultPassword, salt);
+
+        await env.DB.prepare(
+          "INSERT INTO users (student_id, name, role, class_level, section, password_hash, salt, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)"
+        ).bind(studentId, name.trim(), targetRole, class_level || '', section || '', hash, salt, new Date().toISOString()).run();
+
+        return new Response(JSON.stringify({
+          success: true,
+          student_id: studentId,
+          default_password: defaultPassword,
+          role: targetRole,
+          must_change_password: true
+        }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+            //Admin lists all users
+
+      if (path === "/api/auth/users" && request.method === "GET") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const { results } = await env.DB.prepare(
+          "SELECT id, student_id, name, role, class_level, section, must_change_password, created_at FROM users ORDER BY id DESC"
+        ).all();
+        return new Response(JSON.stringify(results), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+           // Admin deletes a user 
+
+      if (path.startsWith("/api/auth/users/") && request.method === "DELETE") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const id = parseInt(path.split("/").pop(), 10);
+        if (isNaN(id) || id === admin.id) {
+          return new Response(JSON.stringify({ error: "Invalid ID or cannot delete yourself" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
+        return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+           // Admin exports student data as CSV (Excel) or Word (.doc)
+
+      if (path === "/api/auth/export" && request.method === "GET") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+        const format = url.searchParams.get("format") || "csv";
+        const { results } = await env.DB.prepare(
+          "SELECT student_id, name, role, class_level, section, created_at FROM users ORDER BY id ASC"
+        ).all();
+
+        if (format === "doc") {
+          const rows = results.map(u => `
+            <tr>
+              <td>${escapeHtml(u.student_id)}</td>
+              <td>${escapeHtml(u.name)}</td>
+              <td>${escapeHtml(u.role)}</td>
+              <td>${escapeHtml(u.class_level)}</td>
+              <td>${escapeHtml(u.section)}</td>
+              <td>${escapeHtml(u.created_at)}</td>
+            </tr>`).join('');
+          const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
+<head><meta charset="utf-8"><title>VigyanSathi Students</title></head>
+<body><h2>VigyanSathi Student Roster</h2>
+<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-family:Arial">
+<tr style="background:#2563eb;color:#fff"><th>Student ID</th><th>Name</th><th>Role</th><th>Class</th><th>Section</th><th>Created</th></tr>
+${rows}
+</table></body></html>`;
+          return new Response(html, {
+            headers: {
+              ...corsHeaders,
+              "Content-Type": "application/msword",
+              "Content-Disposition": 'attachment; filename="VigyanSathi-Students.doc"'
+            }
+          });
+        }
+
+                // CSV (opens in Excel)
+
+        const header = "Student ID,Name,Role,Class,Section,Created";
+        const lines = results.map(u =>
+          [u.student_id, u.name, u.role, u.class_level, u.section, u.created_at].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')
+        );
+        const csv = [header, ...lines].join('\r\n');
+        return new Response('\uFEFF' + csv, {
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="VigyanSathi-Students.csv"'
+          }
+        });
+      }
+
+             // questions
+
       if (path === "/api/questions" && request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT * FROM questions").all();
         const parsed = results.map(q => {
@@ -505,8 +839,13 @@ export default {
         });
       }
 
-                   //questions (post)
       if (path === "/api/questions" && request.method === "POST") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const body = await request.json();
         const { question, options, correct } = body;
 
@@ -527,8 +866,13 @@ export default {
         });
       }
 
-              //delete question by id
       if (path.startsWith("/api/questions/") && request.method === "DELETE") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const idStr = path.split("/").pop();
         const id = parseInt(idStr, 10);
         if (isNaN(id)) {
@@ -544,8 +888,7 @@ export default {
         });
       }
 
-             //scores
-
+               // scores
       if (path === "/api/scores" && request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT * FROM scores ORDER BY id DESC").all();
         return new Response(JSON.stringify(results), {
@@ -553,8 +896,13 @@ export default {
         });
       }
 
-            //scores
       if (path === "/api/scores" && request.method === "POST") {
+        const user = await getAuthUser(request, env);
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Authentication required" }), {
+            status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const body = await request.json();
         const { student, score, date } = body;
 
@@ -574,15 +922,22 @@ export default {
         });
       }
 
-             // delete (Admin)
+             // Reset / Delete all student quiz scores (Admin)
+
       if (path === "/api/scores" && request.method === "DELETE") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         await env.DB.prepare("DELETE FROM scores").run();
         return new Response(JSON.stringify({ success: true, message: "All quiz scores reset successfully" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" }
         });
       }
 
-                 //chat
+            // chat (can fetch last 100 chats)
 
       if (path === "/api/chat" && request.method === "GET") {
         const { results } = await env.DB.prepare(
@@ -593,9 +948,14 @@ export default {
         });
       }
 
-      //Post a new chat message
-
+              // to Post a new chat message
       if (path === "/api/chat" && request.method === "POST") {
+        const user = await getAuthUser(request, env);
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Authentication required" }), {
+            status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const body = await request.json();
         const { username, message, image, reply_to } = body;
 
@@ -621,9 +981,15 @@ export default {
         });
       }
 
-      //clear all classroom group chat messages & broadcast announcements (admin)
+      // for clearing all classroom group chat messages & broadcast announcements (Admin)
 
       if (path === "/api/chat" && request.method === "DELETE") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         await env.DB.prepare("DELETE FROM chat_messages").run();
         await env.DB.prepare("DELETE FROM broadcasts").run();
         return new Response(JSON.stringify({ success: true, message: "All chat messages, quiz alerts, and broadcasts cleared successfully" }), {
@@ -631,8 +997,8 @@ export default {
         });
       }
 
-           //broadcast
-  
+               // broadcast
+
       if (path === "/api/broadcast" && request.method === "GET") {
         const { results } = await env.DB.prepare(
           "SELECT * FROM broadcasts ORDER BY id DESC LIMIT 20"
@@ -642,9 +1008,15 @@ export default {
         });
       }
 
-          //broadcast post
+         //Admin posts a broadcast notification
 
       if (path === "/api/broadcast" && request.method === "POST") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const body = await request.json();
         const { message, type } = body;
         if (!message) {
@@ -662,9 +1034,15 @@ export default {
         });
       }
 
-             // delete by id (Admin)
+           // Delete a broadcast by ID
 
       if (path.startsWith("/api/broadcast/") && request.method === "DELETE") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const idStr = path.split("/").pop();
         const id = parseInt(idStr, 10);
         if (isNaN(id)) {
@@ -679,7 +1057,7 @@ export default {
         });
       }
 
-      //competition
+         //competition
 
       if (path === "/api/competitions" && request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT * FROM competitions ORDER BY id DESC").all();
@@ -688,9 +1066,15 @@ export default {
         });
       }
 
-        // Delete a competition by ID
+                 // Delete a competition by id
 
       if (path.startsWith("/api/competition/") && request.method === "DELETE") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const idStr = path.split("/").pop();
         const id = parseInt(idStr, 10);
         if (isNaN(id)) {
@@ -704,9 +1088,16 @@ export default {
           headers: { ...corsHeaders, "Content-Type": "application/json" }
         });
       }
-      // Admin creates a competition
+      //for  Admin to create a competition
+
 
       if (path === "/api/competition" && request.method === "POST") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const body = await request.json();
         const { title, questions, timer_seconds } = body;
 
@@ -730,7 +1121,7 @@ export default {
         });
       }
 
-      // Fetch the currently active competition
+      //Fetch the currently active competition
 
       if (path === "/api/competition/active" && request.method === "GET") {
         const row = await env.DB.prepare(
@@ -748,8 +1139,15 @@ export default {
         });
       }
 
-      // Student submits their score
+         //Student submits their score
+
       if (path === "/api/competition/submit" && request.method === "POST") {
+        const user = await getAuthUser(request, env);
+        if (!user) {
+          return new Response(JSON.stringify({ error: "Authentication required" }), {
+            status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const body = await request.json();
         const { competition_id, student, score } = body;
 
@@ -769,7 +1167,7 @@ export default {
         });
       }
 
-      //Fetch leaderboard for a competition
+          //Fetch leaderboard for a competition
 
       if (path === "/api/competition/leaderboard" && request.method === "GET") {
         const compId = url.searchParams.get("id");
@@ -794,7 +1192,8 @@ export default {
         });
       }
 
-         //Fetch all resources 
+                     // resources
+      //  Fetch all resources (optional ?category= and ?class_level= filters)
 
       if (path === "/api/resources" && request.method === "GET") {
         let query = "SELECT * FROM resources";
@@ -816,6 +1215,12 @@ export default {
       // Admin adds a resource
 
       if (path === "/api/resources" && request.method === "POST") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const body = await request.json();
         const { title, description, link, category, class_level, subject } = body;
         if (!title || !link || !category) {
@@ -831,9 +1236,14 @@ export default {
         });
       }
 
-         //Delete a resource
-
+      //for Deleting a resource
       if (path.startsWith("/api/resources/") && request.method === "DELETE") {
+        const admin = await requireAdmin(request, env);
+        if (!admin) {
+          return new Response(JSON.stringify({ error: "Admin access required" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
         const id = parseInt(path.split("/").pop(), 10);
         if (isNaN(id)) {
           return new Response(JSON.stringify({ error: "Invalid ID" }), {
@@ -846,7 +1256,7 @@ export default {
         });
       }
 
-         // Generate quiz questions using Cloudflare Workers AI (no API key needed)
+                 // Generate quiz questions using Cloudflare Workers AI (no API key needed)
 
       if (path === "/api/ai/generate" && request.method === "POST") {
         const body = await request.json();
@@ -879,7 +1289,8 @@ CRITICAL RULES:
               max_tokens: 5000
             });
           } catch (e1) {
-                 // Fallback to llama-3.2-3b-instruct if primary model fails
+
+            // Fallback to llama-3.2-3b-instruct if primary model fails
 
             aiResponse = await env.AI.run(fallbackModel, {
               messages: [systemMessage, { role: 'user', content: defaultPrompt }],
@@ -899,7 +1310,7 @@ CRITICAL RULES:
         }
       }
 
-                 //Generate a downloadable PDF report of quiz results
+      // Generate a downloadable PDF report of quiz results
 
       if (path === "/api/quiz/report-pdf" && request.method === "POST") {
         const body = await request.json();
@@ -925,8 +1336,7 @@ CRITICAL RULES:
 
         const cleanName = escapePdfText(name);
 
-                // Group question objects into report items
-
+        // Group question objects into report items
         let reportItems = [];
 
         report.forEach((q, i) => {
@@ -967,7 +1377,7 @@ CRITICAL RULES:
           });
         });
 
-              // seperating items into pages
+        // seperate items into pages
 
         const pageStreams = [];
         let currentStream = '';
@@ -982,12 +1392,11 @@ CRITICAL RULES:
           currentStream = '';
           currentY = 742;
 
-               // Page Border Frame
+          // Page Border Frame
 
           currentStream += `0.15 0.25 0.5 RG 1 w 30 30 552 732 re S\n`;
 
           // Continuation Header Banner
-
           currentStream += `0.08 0.22 0.52 rg 30 720 552 42 re f\n`;
           currentStream += `BT /F2 12 Tf 1 1 1 rg 45 744 Td (VIGYANSATHI - QUIZ EVALUATION REPORT) Tj ET\n`;
           currentStream += `BT /F1 9 Tf 0.85 0.92 1 rg 45 730 Td (Page ${currentPageNum} | Official Student Assessment Document) Tj ET\n`;
@@ -996,17 +1405,13 @@ CRITICAL RULES:
         };
 
         // Initialize First Page
-
         currentStream += `0.15 0.25 0.5 RG 1 w 30 30 552 732 re S\n`;
-
         // Top Header Banner Box
-
         currentStream += `0.08 0.22 0.52 rg 30 710 552 52 re f\n`;
         currentStream += `BT /F2 15 Tf 1 1 1 rg 45 742 Td (VIGYANSATHI - SCIENCE EVALUATION REPORT) Tj ET\n`;
         currentStream += `BT /F1 9 Tf 0.85 0.92 1 rg 45 724 Td (Nepal CDC Class 11 & 12 Syllabus | Official Academic Quiz Report) Tj ET\n`;
 
         // Student Score Summary Box
-
         currentStream += `0.95 0.97 1 rg 0.2 0.35 0.65 RG 1 w 40 625 532 72 re b\n`;
         currentStream += `BT /F2 11 Tf 0.1 0.2 0.4 rg 54 678 Td (STUDENT SUMMARY) Tj ET\n`;
         currentStream += `BT /F1 9.5 Tf 0.2 0.2 0.2 rg 54 662 Td (Student: ${cleanName}) Tj ET\n`;
@@ -1019,14 +1424,12 @@ CRITICAL RULES:
         currentY = 600;
 
         // Section Title Line
-
         currentStream += `0.15 0.25 0.5 RG 1 w 40 ${currentY} m 572 ${currentY} l S\n`;
         currentY -= 16;
         currentStream += `BT /F2 10.5 Tf 0.15 0.25 0.5 rg 40 ${currentY} Td (EXAMINATION QUESTIONS & ANSWER REVIEW) Tj ET\n`;
         currentY -= 20;
 
         // Render Report Items
-
         for (const item of reportItems) {
           if (item.type === 'q_title') {
             if (currentY < 100) startNewPage();
@@ -1035,7 +1438,6 @@ CRITICAL RULES:
             const statusBg = item.isCorrect ? '0.92 0.98 0.94' : '0.99 0.93 0.93';
 
             // Question Header Box
-
             currentStream += `${statusBg} rg 0.8 0.85 0.9 RG 0.75 w 40 ${currentY - 18} 532 22 re b\n`;
 
             const qClean = escapePdfText(`Q${item.index}. ${item.question}`);
@@ -1093,7 +1495,6 @@ CRITICAL RULES:
         }
 
         // Assemble PDF Objects
-
         let currentObjId = 1;
         const catalogObjId = currentObjId++;
         const pagesObjId = currentObjId++;
@@ -1172,8 +1573,8 @@ CRITICAL RULES:
         });
       }
 
-      // 404 Route Not Found
-      
+              // 404 Route Not Found
+
       return new Response(JSON.stringify({ error: "Not Found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" }
