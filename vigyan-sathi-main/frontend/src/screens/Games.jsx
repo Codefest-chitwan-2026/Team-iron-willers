@@ -1,8 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, RotateCcw, Loader, Carrot, Rabbit, Swords, Settings2, AlertTriangle, Orbit, ArrowLeft } from 'lucide-react';
+import { Play, RotateCcw, Loader, Carrot, Rabbit, Swords, Settings2, AlertTriangle, Orbit, LifeBuoy, ArrowLeft } from 'lucide-react';
 import { fetchGameQuestions, GAME_SUBJECTS } from '../lib/gameApi';
+import LottieSticker from '../components/LottieSticker';
+import duckWinAnimation from '../lottie/duckwin.json';
+import duckDeleteAnimation from '../lottie/duckdelete.json';
 import RabbitHop3D from './RabbitHop3D';
 import MeteorDefense3D from './MeteorDefense3D';
+import SaveTheMan3D from './SaveTheMan3D';
 
 const LOCAL_GAME_QUESTIONS = [
   {
@@ -92,12 +96,14 @@ const RabbitHopGame = ({ questions }) => {
   if (status === 'win') {
     return (
       <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
-        <div style={{ fontSize: '3rem', marginBottom: '8px' }}>🏆</div>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+          <LottieSticker data={duckWinAnimation} style={{ width: 110, height: 110 }} />
+        </div>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
           Rabbit cleared every tunnel!
         </h3>
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: '0 0 18px 0' }}>
-          You collected <strong style={{ color: 'var(--accent-amber)' }}>{carrots} 🥕</strong> carrots out of {questions.length} questions.
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: '0 0 18px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+          You collected <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--accent-amber)', fontWeight: 800 }}><Carrot size={16} /> {carrots}</span> carrots out of {questions.length} questions.
         </p>
         <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
           <RotateCcw size={16} /> Play Again
@@ -109,7 +115,9 @@ const RabbitHopGame = ({ questions }) => {
   if (status === 'gameover') {
     return (
       <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
-        <div style={{ fontSize: '3rem', marginBottom: '8px' }}>💥</div>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+          <LottieSticker data={duckDeleteAnimation} style={{ width: 110, height: 110 }} />
+        </div>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-rose)', margin: '0 0 6px 0' }}>
           The rabbit is out!
         </h3>
@@ -119,8 +127,8 @@ const RabbitHopGame = ({ questions }) => {
         <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 6px 0' }}>
           Correct answer was: <strong style={{ color: 'var(--accent-emerald)' }}>{question.options[question.correct]}</strong>
         </p>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: '0 0 18px 0', fontWeight: 700 }}>
-          Carrots collected: <span style={{ color: 'var(--accent-amber)' }}>{carrots} 🥕</span> · Question {currentIdx + 1}/{questions.length}
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: '0 0 18px 0', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+          Carrots collected: <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--accent-amber)' }}><Carrot size={15} /> {carrots}</span> · Question {currentIdx + 1}/{questions.length}
         </p>
         <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
           <RotateCcw size={16} /> Try Again
@@ -164,14 +172,14 @@ const RabbitHopGame = ({ questions }) => {
       />
 
       <p style={{ textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0 }}>
-        Click the tunnel with the correct answer · {question.options.map((o, i) => `${['①','②','③'][i] || (i+1)} ${o}`).join('  ·  ')}
+        Click the tunnel with the correct answer · {question.options.map((o, i) => `${i + 1}. ${o}`).join('  ·  ')}
       </p>
 
       {/* Feedback / next */}
       {status === 'correct' && (
         <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--accent-emerald)', margin: '0 0 12px 0' }}>
-            🥕 Correct! The rabbit gained a carrot.
+          <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--accent-emerald)', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+            <Carrot size={16} /> Correct! The rabbit gained a carrot.
           </p>
           <button className="btn-primary" onClick={nextQuestion} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 26px' }}>
             {currentIdx + 1 < questions.length ? 'Next Tunnel' : 'Finish'} <Play size={15} />
@@ -235,12 +243,14 @@ const MeteorDefenseGame = ({ questions }) => {
   if (status === 'win') {
     return (
       <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
-        <div style={{ fontSize: '3rem', marginBottom: '8px' }}>🛡️</div>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+          <LottieSticker data={duckWinAnimation} style={{ width: 110, height: 110 }} />
+        </div>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
           Earth is safe!
         </h3>
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: '0 0 18px 0' }}>
-          You destroyed <strong style={{ color: 'var(--accent-blue)' }}>{saved} ☄️ meteors</strong> out of {questions.length} questions.
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: '0 0 18px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+          You destroyed <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--accent-blue)', fontWeight: 800 }}><Orbit size={16} /> {saved}</span> meteors out of {questions.length} questions.
         </p>
         <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
           <RotateCcw size={16} /> Play Again
@@ -252,15 +262,17 @@ const MeteorDefenseGame = ({ questions }) => {
   if (status === 'gameover' && showCard) {
     return (
       <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
-        <div style={{ fontSize: '3rem', marginBottom: '8px' }}>💥</div>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+          <LottieSticker data={duckDeleteAnimation} style={{ width: 110, height: 110 }} />
+        </div>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-rose)', margin: '0 0 6px 0' }}>
           The meteor struck the Earth!
         </h3>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 6px 0' }}>
           The correct answer was: <strong style={{ color: 'var(--accent-emerald)' }}>{question.options[question.correct]}</strong>
         </p>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: '0 0 18px 0', fontWeight: 700 }}>
-          Meteors destroyed: <span style={{ color: 'var(--accent-blue)' }}>{saved} ☄️</span> · Question {currentIdx + 1}/{questions.length}
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: '0 0 18px 0', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+          Meteors destroyed: <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--accent-blue)' }}><Orbit size={15} /> {saved}</span> · Question {currentIdx + 1}/{questions.length}
         </p>
         <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
           <RotateCcw size={16} /> Try Again
@@ -308,6 +320,136 @@ const MeteorDefenseGame = ({ questions }) => {
   );
 };
 
+const SaveTheManGame = ({ questions }) => {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [saved, setSaved] = useState(0);
+  const [status, setStatus] = useState('playing'); // playing | correct | gameover | win
+  const [showCard, setShowCard] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const statusRef = useRef(status);
+
+  useEffect(() => { statusRef.current = status; }, [status]);
+
+  const question = questions[currentIdx];
+
+  const handleAnswer = (guess) => {
+    if (statusRef.current !== 'playing') return;
+    const correctAnswer = question.options[question.correct];
+    if (normalize(guess) === normalize(correctAnswer)) {
+      setSaved(s => s + 1);
+      setStatus('correct');
+    } else {
+      setStatus('gameover');
+    }
+  };
+
+  const handleTimeout = () => {
+    if (statusRef.current !== 'playing') return;
+    setStatus('gameover');
+  };
+
+  const handleReady = () => {
+    if (statusRef.current === 'gameover') {
+      setShowCard(true);
+    } else if (statusRef.current === 'correct') {
+      if (currentIdx + 1 < questions.length) {
+        setCurrentIdx(i => i + 1);
+        setStatus('playing');
+        setResetKey(k => k + 1);
+      } else {
+        setStatus('win');
+      }
+    }
+  };
+
+  const restart = () => {
+    setCurrentIdx(0);
+    setSaved(0);
+    setStatus('playing');
+    setShowCard(false);
+    setResetKey(k => k + 1);
+  };
+
+  if (status === 'win') {
+    return (
+      <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+          <LottieSticker data={duckWinAnimation} style={{ width: 110, height: 110 }} />
+        </div>
+        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-emerald)', margin: '0 0 6px 0' }}>
+          The man is saved!
+        </h3>
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: '0 0 18px 0' }}>
+          You pulled him up to the <strong style={{ color: 'var(--accent-emerald)' }}>save point</strong> with {saved}/{questions.length} correct answers!
+        </p>
+        <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
+          <RotateCcw size={16} /> Play Again
+        </button>
+      </div>
+    );
+  }
+
+  if (status === 'gameover' && showCard) {
+    return (
+      <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+          <LottieSticker data={duckDeleteAnimation} style={{ width: 110, height: 110 }} />
+        </div>
+        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-rose)', margin: '0 0 6px 0' }}>
+          The man fell into the acid!
+        </h3>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 6px 0' }}>
+          The correct answer was: <strong style={{ color: 'var(--accent-emerald)' }}>{question.options[question.correct]}</strong>
+        </p>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: '0 0 18px 0', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+          Men saved: <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--accent-emerald)' }}><LifeBuoy size={15} /> {saved}</span> · Question {currentIdx + 1}/{questions.length}
+        </p>
+        <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
+          <RotateCcw size={16} /> Try Again
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* Top bar: progress + saved count */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Question {currentIdx + 1} / {questions.length}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>
+          <LifeBuoy size={15} /> {saved}
+        </span>
+      </div>
+
+      {/* Progress bar */}
+      <div style={{ height: '8px', background: 'var(--glass-inner-bg)', borderRadius: '20px', overflow: 'hidden', border: '1px solid var(--glass-border)' }}>
+        <div style={{ height: '100%', background: 'var(--btn-primary-bg)', borderRadius: '20px', width: `${((currentIdx) / questions.length) * 100}%`, transition: 'width 0.3s ease' }} />
+      </div>
+
+      {/* 3D Scene: pulley + man + acid vat */}
+      <SaveTheMan3D
+        question={question.question}
+        answer={question.options[question.correct]}
+        options={question.options}
+        questionIndex={currentIdx + 1}
+        totalQuestions={questions.length}
+        savedCount={saved}
+        state={status}
+        resetKey={resetKey}
+        onAnswer={handleAnswer}
+        onReady={handleReady}
+        onTimeout={handleTimeout}
+      />
+
+      <p style={{ textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0 }}>
+        Answer <strong>correctly</strong> to winch the man higher up the pulley · Every right answer pulls him up toward the save point, a wrong answer drops him into the HCl acid below
+      </p>
+    </div>
+  );
+};
+
 const Games = ({ username = 'Explorer' }) => {
   void username;
   const [subject, setSubject] = useState('Physics');
@@ -334,6 +476,13 @@ const Games = ({ username = 'Explorer' }) => {
       color: 'var(--accent-rose)',
       desc: 'A giant rectangular stone meteoroid is falling toward Earth. Pick (or type) the <strong>correct answer</strong> before it crashes — a correct answer blows it to pieces, a wrong answer (or a crash) ends the run!',
       startLabel: 'Start Meteor Fire',
+    },
+    save: {
+      icon: LifeBuoy,
+      name: 'Save the Man — Pulley Rescue',
+      color: 'var(--accent-emerald)',
+      desc: 'A man hangs from a pulley over a vat of <strong>HCl acid</strong>. The man on the ground asks the question — answer <strong>correctly</strong> to winch the hanging man up to the save point, a wrong answer drops him into the acid!',
+      startLabel: 'Start Save the Man',
     },
   };
 
@@ -516,7 +665,9 @@ const Games = ({ username = 'Explorer' }) => {
           </button>
           {selected === 'rabbit'
             ? <RabbitHopGame key={gameKey} questions={questions} />
-            : <MeteorDefenseGame key={gameKey} questions={questions} />}
+            : selected === 'meteor'
+              ? <MeteorDefenseGame key={gameKey} questions={questions} />
+              : <SaveTheManGame key={gameKey} questions={questions} />}
         </>
       )}
     </div>

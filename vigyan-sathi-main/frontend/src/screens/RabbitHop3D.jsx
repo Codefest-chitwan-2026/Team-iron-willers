@@ -435,7 +435,7 @@ const RabbitHop3D = ({
               const newChances = chancesRef.current + 1;
               chancesRef.current = newChances;
               setChances(newChances);
-              setFeedback({ text: '❤️ +1 EXTRA CHANCE GAINED!', type: 'success' });
+              setFeedback({ text: '+1 EXTRA CHANCE GAINED!', type: 'success' });
               setTimeout(() => setFeedback(null), 2500);
             }
           }
@@ -515,7 +515,7 @@ const RabbitHop3D = ({
             setChances(newChances);
 
             spawn3DParticles(rabbit.position, 0xef4444, 25);
-            setFeedback({ text: '❤️ EXTRA CHANCE USED! RETRYING...', type: 'danger' });
+            setFeedback({ text: 'EXTRA CHANCE USED! RETRYING...', type: 'danger' });
 
             setTimeout(() => {
               caveGroup.position.z = 0;
