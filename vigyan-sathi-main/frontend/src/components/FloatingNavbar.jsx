@@ -1,7 +1,7 @@
 import React from 'react';
 import { Home, BookOpen, Compass, User, Radio, FolderOpen, QrCode, Gamepad2 } from 'lucide-react';
 
-const FloatingNavbar = ({ activeTab, setActiveTab, hasLiveNotification = false, offlineMode = false }) => {
+const FloatingNavbar = ({ activeTab, setActiveTab, hasLiveNotification = false, offlineMode = false, liveBadgeCount = 0 }) => {
   const fullItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'simulation', label: 'Labs', icon: Compass },
@@ -38,17 +38,25 @@ const FloatingNavbar = ({ activeTab, setActiveTab, hasLiveNotification = false, 
                 <span
                   style={{
                     position: 'absolute',
-                    top: '-2px',
-                    right: '-4px',
-                    width: '9px',
-                    height: '9px',
-                    borderRadius: '50%',
+                    top: '-7px',
+                    right: '-9px',
+                    minWidth: '16px',
+                    height: '16px',
+                    padding: '0 4px',
+                    borderRadius: '8px',
                     background: '#ef4444',
+                    color: '#ffffff',
+                    fontSize: '0.6rem',
+                    fontWeight: 800,
+                    lineHeight: '16px',
+                    textAlign: 'center',
                     border: '1.5px solid var(--glass-bg)',
                     boxShadow: '0 0 8px rgba(239, 68, 68, 0.8)',
                     animation: 'pulse 1.5s infinite'
                   }}
-                />
+                >
+                  {liveBadgeCount > 99 ? '99+' : liveBadgeCount}
+                </span>
               )}
             </div>
             <span>{item.label}</span>

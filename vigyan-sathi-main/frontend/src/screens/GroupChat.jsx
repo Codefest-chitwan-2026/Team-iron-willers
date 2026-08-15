@@ -20,14 +20,16 @@ const GroupChat = ({ username = 'Student', isOnline = false, broadcasts = [] }) 
   const [uploading, setUploading] = useState(false);
   const [userScrolledUp, setUserScrolledUp] = useState(false);
   
-  const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const fileInputRef = useRef(null);
   const pollRef = useRef(null);
   const isFirstLoad = useRef(true);
+  const lastMessageIdRef = useRef(null);
 
   const scrollToBottom = (smooth = true) => {
-    messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    container.scrollTo({ top: container.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
     setUserScrolledUp(false);
   };
 
@@ -45,11 +47,19 @@ const GroupChat = ({ username = 'Student', isOnline = false, broadcasts = [] }) 
       if (res.ok) {
         const data = await res.json();
         setMessages(data);
+        const maxId = data.length > 0 ? data.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) : 0;
+        if (!isFirstLoad.current && lastMessageIdRef.current !== null && maxId > lastMessageIdRef.current) {
+          const newest = data.filter(x => Number(x.id) > lastMessageIdRef.current && x.username !== username);
+          if (newest.length > 0) {
+            window.dispatchEvent(new Event('vigyansathi:newChatMessage'));
+          }
+        }
+        lastMessageIdRef.current = maxId;
       }
     } catch (err) {
       console.warn('Failed to fetch chat messages');
     }
-  }, [isOnline]);
+  }, [isOnline, username]);
 
   useEffect(() => {
     if (isOnline) {
@@ -277,7 +287,6 @@ const GroupChat = ({ username = 'Student', isOnline = false, broadcasts = [] }) 
             </div>
           );
         })}
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Floating Scroll-to-Bottom Pill Button */}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowRight, KeyRound, LogOut } from 'lucide-react';
 import OfflineQR from './screens/OfflineQR';
 import OfflineModePage from './screens/OfflineModePage';
@@ -121,10 +121,11 @@ function App() {
     fetchData();
   };
 
-  // Broadcast notifications & red dot badge
+  // Broadcast notifications & badge count on the Live navbar icon
   const [broadcasts, setBroadcasts] = useState([]);
-  const [broadcastNotif, setBroadcastNotif] = useState(null);
   const [hasLiveNotification, setHasLiveNotification] = useState(false);
+  const [liveBadgeCount, setLiveBadgeCount] = useState(0);
+  const lastBroadcastIdRef = useRef(null);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -285,17 +286,21 @@ function App() {
       const res = await fetch(`${API_BASE}/api/broadcast`);
       if (res.ok) {
         const data = await res.json();
-        if (data.length > 0 && broadcasts.length > 0 && data[0].id !== broadcasts[0]?.id) {
-          setBroadcastNotif(data[0]);
-          setHasLiveNotification(true);
-          setTimeout(() => setBroadcastNotif(null), 8000);
+        if (data.length > 0 && data[0].id !== lastBroadcastIdRef.current) {
+          if (lastBroadcastIdRef.current !== null) {
+            setHasLiveNotification(true);
+            setLiveBadgeCount(c => c + 1);
+          }
+          lastBroadcastIdRef.current = data[0].id;
+        } else if (lastBroadcastIdRef.current === null && data.length > 0) {
+          lastBroadcastIdRef.current = data[0].id;
         }
         setBroadcasts(data);
       }
     } catch (err) {
       // silent
     }
-  }, [isOnline, broadcasts]);
+  }, [isOnline]);
 
   useEffect(() => {
     fetchData();
@@ -309,6 +314,16 @@ function App() {
       return () => clearInterval(poll);
     }
   }, [isOnline]);
+
+  // New chat messages increment the Live badge count
+  useEffect(() => {
+    const handler = () => {
+      setHasLiveNotification(true);
+      setLiveBadgeCount(c => c + 1);
+    };
+    window.addEventListener('vigyansathi:newChatMessage', handler);
+    return () => window.removeEventListener('vigyansathi:newChatMessage', handler);
+  }, []);
 
   // "Play as a Game" launched from the QR quiz scanner -> load quiz into Games
   useEffect(() => {
@@ -330,6 +345,7 @@ function App() {
     setActiveTab(tab);
     if (tab === 'live') {
       setHasLiveNotification(false);
+      setLiveBadgeCount(0);
     }
     if (tab === 'admin') {
       window.history.pushState({}, '', '/admin');
@@ -484,19 +500,6 @@ function App() {
 
   return (
     <div className="app-container">
-      {/* BROADCAST NOTIFICATION TOAST */}
-      {broadcastNotif && (
-        <div className="broadcast-toast" onClick={() => { setBroadcastNotif(null); changeTab('live'); }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '1.1rem' }}>📢</span>
-            <div>
-              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-amber)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>New Broadcast</div>
-              <p style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', margin: '2px 0 0 0', lineHeight: 1.3 }}>{broadcastNotif.message}</p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* FIRST-VISIT AUTH GATE: Student ID + Password (duck onboarding) */}
       {!username && activeTab !== 'landing' && (
         <div className="modal-backdrop" style={{ zIndex: 3000 }}>
@@ -753,7 +756,7 @@ function App() {
         </main>
       </div>
 
-      <FloatingNavbar activeTab={activeTab} setActiveTab={changeTab} hasLiveNotification={hasLiveNotification} offlineMode={isOfflineMode} />
+      <FloatingNavbar activeTab={activeTab} setActiveTab={changeTab} hasLiveNotification={hasLiveNotification} offlineMode={isOfflineMode} liveBadgeCount={liveBadgeCount} />
     </div>
   );
 }
