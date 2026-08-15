@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, RotateCcw, Loader, Carrot, Rabbit, Swords, Settings2, AlertTriangle } from 'lucide-react';
+import { Play, RotateCcw, Loader, Carrot, Rabbit, Swords, Settings2, AlertTriangle, Orbit, ArrowLeft } from 'lucide-react';
 import { fetchGameQuestions, GAME_SUBJECTS } from '../lib/gameApi';
 import RabbitHop3D from './RabbitHop3D';
+import MeteorDefense3D from './MeteorDefense3D';
 
 const LOCAL_GAME_QUESTIONS = [
   {
@@ -30,6 +31,12 @@ const LOCAL_GAME_QUESTIONS = [
     correct: 1,
   },
 ];
+
+const normalize = (s) => String(s || '')
+  .toLowerCase()
+  .replace(/[^a-z0-9\s]/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
 
 const RabbitHopGame = ({ questions }) => {
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -175,6 +182,132 @@ const RabbitHopGame = ({ questions }) => {
   );
 };
 
+const MeteorDefenseGame = ({ questions }) => {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [saved, setSaved] = useState(0);
+  const [status, setStatus] = useState('playing'); // playing | correct | gameover | win
+  const [showCard, setShowCard] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const statusRef = useRef(status);
+
+  useEffect(() => { statusRef.current = status; }, [status]);
+
+  const question = questions[currentIdx];
+
+  const handleAnswer = (guess) => {
+    if (statusRef.current !== 'playing') return;
+    const correctAnswer = question.options[question.correct];
+    if (normalize(guess) === normalize(correctAnswer)) {
+      setSaved(s => s + 1);
+      setStatus('correct');
+    } else {
+      setStatus('gameover');
+    }
+  };
+
+  const handleTimeout = () => {
+    if (statusRef.current !== 'playing') return;
+    setStatus('gameover');
+  };
+
+  const handleReady = () => {
+    if (statusRef.current === 'gameover') {
+      setShowCard(true);
+    } else if (statusRef.current === 'correct') {
+      if (currentIdx + 1 < questions.length) {
+        setCurrentIdx(i => i + 1);
+        setStatus('playing');
+        setResetKey(k => k + 1);
+      } else {
+        setStatus('win');
+      }
+    }
+  };
+
+  const restart = () => {
+    setCurrentIdx(0);
+    setSaved(0);
+    setStatus('playing');
+    setShowCard(false);
+    setResetKey(k => k + 1);
+  };
+
+  if (status === 'win') {
+    return (
+      <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
+        <div style={{ fontSize: '3rem', marginBottom: '8px' }}>🛡️</div>
+        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+          Earth is safe!
+        </h3>
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: '0 0 18px 0' }}>
+          You destroyed <strong style={{ color: 'var(--accent-blue)' }}>{saved} ☄️ meteors</strong> out of {questions.length} questions.
+        </p>
+        <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
+          <RotateCcw size={16} /> Play Again
+        </button>
+      </div>
+    );
+  }
+
+  if (status === 'gameover' && showCard) {
+    return (
+      <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
+        <div style={{ fontSize: '3rem', marginBottom: '8px' }}>💥</div>
+        <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-rose)', margin: '0 0 6px 0' }}>
+          The meteor struck the Earth!
+        </h3>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 6px 0' }}>
+          The correct answer was: <strong style={{ color: 'var(--accent-emerald)' }}>{question.options[question.correct]}</strong>
+        </p>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: '0 0 18px 0', fontWeight: 700 }}>
+          Meteors destroyed: <span style={{ color: 'var(--accent-blue)' }}>{saved} ☄️</span> · Question {currentIdx + 1}/{questions.length}
+        </p>
+        <button className="btn-primary" onClick={restart} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 22px' }}>
+          <RotateCcw size={16} /> Try Again
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* Top bar: progress + saved count */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Question {currentIdx + 1} / {questions.length}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: 800, color: 'var(--accent-blue)' }}>
+          <Orbit size={15} /> {saved}
+        </span>
+      </div>
+
+      {/* Progress bar */}
+      <div style={{ height: '8px', background: 'var(--glass-inner-bg)', borderRadius: '20px', overflow: 'hidden', border: '1px solid var(--glass-border)' }}>
+        <div style={{ height: '100%', background: 'var(--btn-primary-bg)', borderRadius: '20px', width: `${((currentIdx) / questions.length) * 100}%`, transition: 'width 0.3s ease' }} />
+      </div>
+
+      {/* 3D Scene: falling meteor + answer input */}
+      <MeteorDefense3D
+        question={question.question}
+        answer={question.options[question.correct]}
+        options={question.options}
+        questionIndex={currentIdx + 1}
+        totalQuestions={questions.length}
+        savedCount={saved}
+        state={status}
+        resetKey={resetKey}
+        onAnswer={handleAnswer}
+        onReady={handleReady}
+        onTimeout={handleTimeout}
+      />
+
+      <p style={{ textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0 }}>
+        Pick or type the <strong>correct answer</strong> before the meteor hits the ground · Tap an option to save instantly
+      </p>
+    </div>
+  );
+};
+
 const Games = ({ username = 'Explorer' }) => {
   void username;
   const [subject, setSubject] = useState('Physics');
@@ -183,7 +316,39 @@ const Games = ({ username = 'Explorer' }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [questions, setQuestions] = useState(null);
-  const [playing, setPlaying] = useState(false);
+  const [view, setView] = useState('menu'); // 'menu' | 'setup' | 'playing'
+  const [selected, setSelected] = useState(null); // 'rabbit' | 'meteor'
+  const [gameKey, setGameKey] = useState(0);
+
+  const gameMeta = {
+    rabbit: {
+      icon: Rabbit,
+      name: 'Rabbit Hop Quiz — 3D',
+      color: 'var(--accent-blue)',
+      desc: 'Three 3D tunnels hide three MCQ options. Hop the rabbit into the <strong>correct</strong> tunnel to win a carrot — the wrong tunnel ends the run!',
+      startLabel: 'Start Rabbit Hop',
+    },
+    meteor: {
+      icon: Orbit,
+      name: 'Meteor Fire Quiz — Pick the Answer',
+      color: 'var(--accent-rose)',
+      desc: 'A giant rectangular stone meteoroid is falling toward Earth. Pick (or type) the <strong>correct answer</strong> before it crashes — a correct answer blows it to pieces, a wrong answer (or a crash) ends the run!',
+      startLabel: 'Start Meteor Fire',
+    },
+  };
+
+  const openSetup = (game) => {
+    setError('');
+    setSelected(game);
+    setView('setup');
+  };
+
+  const backToMenu = () => {
+    setView('menu');
+    setSelected(null);
+    setQuestions(null);
+    setGameKey(k => k + 1);
+  };
 
   const startGame = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
@@ -192,7 +357,7 @@ const Games = ({ username = 'Explorer' }) => {
     try {
       const qs = await fetchGameQuestions({ topic: topic.trim() || undefined, subject, count });
       setQuestions(qs);
-      setPlaying(true);
+      setView('playing');
     } catch (err) {
       setError(err.message || 'Failed to load questions. Check the game API.');
     } finally {
@@ -200,96 +365,160 @@ const Games = ({ username = 'Explorer' }) => {
     }
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* Games header */}
-      <div className="glass-card" style={{ padding: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(37, 99, 235, 0.12)', border: '1.5px solid var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Swords size={19} color="var(--accent-blue)" />
-          </div>
-          <div>
-            <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Games Section</h3>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: 0 }}>
-              Learn science while you play
-            </p>
-          </div>
+  const skipAI = () => {
+    setError('');
+    setQuestions(LOCAL_GAME_QUESTIONS);
+    setView('playing');
+  };
+
+  const renderGameFields = () => {
+    const meta = gameMeta[selected];
+    return (
+      <form onSubmit={startGame} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div>
+          <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px', letterSpacing: '0.04em' }}>Subject</label>
+          <select
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            className="input-dark"
+            style={{ padding: '12px 16px', fontSize: '0.9rem', width: '100%' }}
+          >
+            {GAME_SUBJECTS.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px', letterSpacing: '0.04em' }}>Number of Questions</label>
+          <select
+            value={count}
+            onChange={(e) => setCount(Number(e.target.value))}
+            className="input-dark"
+            style={{ padding: '12px 16px', fontSize: '0.9rem', width: '100%' }}
+          >
+            <option value={5}>5 Questions</option>
+            <option value={10}>10 Questions</option>
+            <option value={15}>15 Questions</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px', letterSpacing: '0.04em' }}>Topic (optional)</label>
+          <input
+            type="text"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder="e.g. Newton's Laws, Periodic Table, Photosynthesis"
+            className="input-dark"
+            style={{ padding: '12px 16px', fontSize: '0.9rem', width: '100%' }}
+          />
+        </div>
+
+        {error && (
+          <p style={{ fontSize: '0.78rem', color: 'var(--accent-rose)', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <AlertTriangle size={14} /> {error}
+          </p>
+        )}
+
+        <button type="submit" className="btn-primary" disabled={loading} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px', fontSize: '0.92rem' }}>
+          {loading ? <><Loader size={16} className="spin" /> Generating questions...</> : <><Swords size={16} /> {meta.startLabel}</>}
+        </button>
+      </form>
+    );
+  };
+
+  const headerCard = (
+    <div className="glass-card" style={{ padding: '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(37, 99, 235, 0.12)', border: '1.5px solid var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Swords size={19} color="var(--accent-blue)" />
+        </div>
+        <div>
+          <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Games Section</h3>
+          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: 0 }}>
+            Learn science while you play
+          </p>
         </div>
       </div>
+    </div>
+  );
 
-      {/* Rabbit Hop game card */}
-      <div className="glass-card" style={{ padding: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <Rabbit size={20} color="var(--accent-blue)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Rabbit Hop Quiz — 3D</h3>
-        </div>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0 0 18px 0', lineHeight: 1.4 }}>
-          Three 3D tunnels hide three MCQ options. Hop the rabbit into the <strong>correct</strong> tunnel to win a carrot — the wrong tunnel ends the run!
-        </p>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {headerCard}
 
-        {!playing ? (
-          <>
-            <form onSubmit={startGame} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px', letterSpacing: '0.04em' }}>Subject</label>
-                <select
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  className="input-dark"
-                  style={{ padding: '12px 16px', fontSize: '0.9rem', width: '100%' }}
-                >
-                  {GAME_SUBJECTS.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
+      {/* STEP 1 — pick a game */}
+      {view === 'menu' && (
+        <>
+          {Object.keys(gameMeta).map((key) => {
+            const meta = gameMeta[key];
+            const Icon = meta.icon;
+            return (
+              <div
+                key={key}
+                onClick={() => openSetup(key)}
+                style={{ cursor: 'pointer' }}
+              >
+                <div className="glass-card" style={{ padding: '20px', transition: 'transform 0.15s ease, border-color 0.15s ease' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+                    <Icon size={22} color={meta.color} />
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{meta.name}</h3>
+                  </div>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0 0 14px 0', lineHeight: 1.4 }} dangerouslySetInnerHTML={{ __html: meta.desc }} />
+                  <button
+                    className="btn-primary"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 18px', fontSize: '0.85rem', fontWeight: 800 }}
+                  >
+                    <Play size={15} /> Play
+                  </button>
+                </div>
               </div>
+            );
+          })}
+        </>
+      )}
 
-              <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px', letterSpacing: '0.04em' }}>Number of Questions</label>
-                <select
-                  value={count}
-                  onChange={(e) => setCount(Number(e.target.value))}
-                  className="input-dark"
-                  style={{ padding: '12px 16px', fontSize: '0.9rem', width: '100%' }}
-                >
-                  <option value={5}>5 Questions</option>
-                  <option value={10}>10 Questions</option>
-                  <option value={15}>15 Questions</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '6px', letterSpacing: '0.04em' }}>Topic (optional)</label>
-                <input
-                  type="text"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  placeholder="e.g. Newton's Laws, Periodic Table, Photosynthesis"
-                  className="input-dark"
-                  style={{ padding: '12px 16px', fontSize: '0.9rem', width: '100%' }}
-                />
-              </div>
-
-              {error && (
-                <p style={{ fontSize: '0.78rem', color: 'var(--accent-rose)', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <AlertTriangle size={14} /> {error}
-                </p>
-              )}
-
-              <button type="submit" className="btn-primary" disabled={loading} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px', fontSize: '0.92rem' }}>
-                {loading ? <><Loader size={16} className="spin" /> Generating questions...</> : <><Swords size={16} /> Start Game</>}
-              </button>
-            </form>
-
+      {/* STEP 2 — generation options for the chosen game */}
+      {view === 'setup' && (
+        <>
+          <button
+            onClick={backToMenu}
+            className="btn-outline"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 16px', fontSize: '0.8rem', fontWeight: 700, alignSelf: 'flex-start' }}
+          >
+            <ArrowLeft size={15} /> All games
+          </button>
+          <div className="glass-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+              {(() => { const Icon = gameMeta[selected].icon; return <Icon size={20} color={gameMeta[selected].color} />; })()}
+              <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{gameMeta[selected].name}</h3>
+            </div>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0 0 18px 0', lineHeight: 1.4 }} dangerouslySetInnerHTML={{ __html: gameMeta[selected].desc }} />
+            {renderGameFields()}
             <button
-              onClick={() => { setError(''); setQuestions(LOCAL_GAME_QUESTIONS); setPlaying(true); }}
+              onClick={skipAI}
               style={{ marginTop: '12px', background: 'none', border: '1px solid var(--glass-border)', color: 'var(--accent-blue)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', borderRadius: '10px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <Settings2 size={13} /> Skip AI — use built-in questions
             </button>
-          </>
-        ) : (
-          <RabbitHopGame questions={questions} />
-        )}
-      </div>
+          </div>
+        </>
+      )}
+
+      {/* STEP 3 — play */}
+      {view === 'playing' && (
+        <>
+          <button
+            onClick={backToMenu}
+            className="btn-outline"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 16px', fontSize: '0.8rem', fontWeight: 700, alignSelf: 'flex-start' }}
+          >
+            <ArrowLeft size={15} /> All games
+          </button>
+          {selected === 'rabbit'
+            ? <RabbitHopGame key={gameKey} questions={questions} />
+            : <MeteorDefenseGame key={gameKey} questions={questions} />}
+        </>
+      )}
     </div>
   );
 };
