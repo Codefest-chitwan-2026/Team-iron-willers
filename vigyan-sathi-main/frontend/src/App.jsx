@@ -11,7 +11,7 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import FloatingNavbar from './components/FloatingNavbar';
 import Home from './screens/Home';
-import Landing from './screens/Landing';
+import Landing from './landing';
 import Quiz from './screens/Quiz';
 import Simulation from './simulations';
 import Profile from './screens/Profile';
@@ -498,7 +498,7 @@ function App() {
       )}
 
       {/* FIRST-VISIT AUTH GATE: Student ID + Password (duck onboarding) */}
-      {!username && (
+      {!username && activeTab !== 'landing' && (
         <div className="modal-backdrop" style={{ zIndex: 3000 }}>
           <div className="glass-card" style={{ maxWidth: '440px', padding: '32px 32px 40px 32px', textAlign: 'center', margin: '0 16px', borderRadius: '24px', boxShadow: 'var(--glass-shadow)', border: '1px solid var(--glass-border)' }}>
             <div style={{
@@ -653,18 +653,20 @@ function App() {
       />
 
       <div className="main-wrapper">
-        <Header 
-          username={username || 'Student'} 
-          searchQuery={searchQuery}
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-          onSearchChange={(q) => {
-            setSearchQuery(q);
-            if (activeTab !== 'simulation') changeTab('simulation');
-          }}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          isOnline={!isOfflineMode}
-        />
+        {activeTab !== 'landing' && (
+          <Header 
+            username={username || 'Student'} 
+            searchQuery={searchQuery}
+            onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+            onSearchChange={(q) => {
+              setSearchQuery(q);
+              if (activeTab !== 'simulation') changeTab('simulation');
+            }}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            isOnline={!isOfflineMode}
+          />
+        )}
 
         <main className="main-content">
           {isOfflineMode && activeTab === 'home' && (
@@ -681,7 +683,7 @@ function App() {
           )}
 
           {activeTab === 'landing' && !isOfflineMode && (
-            <Landing setActiveTab={changeTab} />
+            <Landing setActiveTab={changeTab} theme={theme} onToggleTheme={toggleTheme} />
           )}
 
           {activeTab === 'quiz' && !isOfflineMode && (

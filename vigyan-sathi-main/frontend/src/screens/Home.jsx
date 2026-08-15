@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, BookOpen, Compass, Award, Zap, FolderOpen, Trophy } from 'lucide-react';
+import { ArrowRight, BookOpen, Compass, Award, Zap, FolderOpen, Trophy, Swords } from 'lucide-react';
 
 const Home = ({ setActiveTab, username, scores = [], questions = [] }) => {
   const totalQ = scores.length;
@@ -32,6 +32,9 @@ const Home = ({ setActiveTab, username, scores = [], questions = [] }) => {
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button onClick={() => setActiveTab('simulation')} className="btn-primary">
             <Compass size={16} /> Explore 3D Simulations
+          </button>
+          <button onClick={() => setActiveTab('game')} className="btn-primary">
+            <Swords size={16} /> Games
           </button>
           <button onClick={() => setActiveTab('resources')} className="btn-outline">
             <FolderOpen size={16} /> Academic Library

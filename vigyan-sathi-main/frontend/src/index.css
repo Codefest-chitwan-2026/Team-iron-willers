@@ -106,6 +106,7 @@ html, body {
   color: var(--text-primary);
   overflow-x: hidden;
   transition: background-color 0.2s ease, color 0.2s ease;
+  scroll-behavior: smooth;
 }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -691,4 +692,89 @@ html, body {
 .qr-upload-zone:hover {
   border-color: var(--accent-blue);
   background: rgba(37, 99, 235, 0.05);
+}
+
+/* ===== LANDING PAGE HEADER ===== */
+.landing-header-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.landing-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.landing-header-actions .btn-pill {
+  padding: 9px 18px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .landing-nav-center {
+    display: none !important;
+  }
+  .landing-header-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  .landing-header-inner {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .landing-header-title {
+    font-size: 1rem !important;
+  }
+  .landing-header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .landing-header-actions .btn-pill,
+  .landing-header-actions .btn-dark-pill {
+    padding: 8px 12px;
+    font-size: 0.76rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .landing-header-actions {
+    justify-content: space-between;
+  }
+  .landing-header-actions .btn-pill,
+  .landing-header-actions .btn-dark-pill {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* ===== LANDING PILL BUTTONS (GLASS / SOLID, NO GRADIENTS) ===== */
+.btn-pill {
+  border-radius: 999px !important;
+}
+.btn-dark-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 9px 18px;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.btn-dark-pill:hover {
+  background: #111827;
+  border-color: rgba(255, 255, 255, 0.35);
 }
