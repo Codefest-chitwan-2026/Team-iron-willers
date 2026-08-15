@@ -1,9 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, RotateCcw, Loader, Carrot, Rabbit, Swords, Settings2, AlertTriangle, Orbit, LifeBuoy, ArrowLeft } from 'lucide-react';
+import { Play, RotateCcw, Loader, Carrot, Rabbit, Swords, Settings2, AlertTriangle, Orbit, LifeBuoy, ArrowLeft, QrCode } from 'lucide-react';
 import { fetchGameQuestions, GAME_SUBJECTS } from '../lib/gameApi';
 import LottieSticker from '../components/LottieSticker';
 import duckWinAnimation from '../lottie/duckwin.json';
-import duckDeleteAnimation from '../lottie/duckdelete.json';
 import RabbitHop3D from './RabbitHop3D';
 import MeteorDefense3D from './MeteorDefense3D';
 import SaveTheMan3D from './SaveTheMan3D';
@@ -42,6 +41,13 @@ const normalize = (s) => String(s || '')
   .replace(/\s+/g, ' ')
   .trim();
 
+const trimToThree = (options, correct) => {
+  if (options.length === 3) return { options, correct };
+  const others = options.map((o, i) => ({ o, i })).filter(x => x.i !== correct);
+  const pick = others.sort(() => Math.random() - 0.5).slice(0, 2);
+  return { options: [options[correct], pick[0].o, pick[1].o], correct: 0 };
+};
+
 const RabbitHopGame = ({ questions }) => {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [carrots, setCarrots] = useState(0);
@@ -51,12 +57,13 @@ const RabbitHopGame = ({ questions }) => {
   const sceneRef = useRef(null);
 
   const question = questions[currentIdx];
+  const play = trimToThree(question.options, question.correct);
 
   const pickTunnel = (idx) => {
     if (status !== 'playing') return;
     setPicked(idx);
     sceneRef.current?._rabbitHop?.hopTo(idx);
-    if (idx === question.correct) {
+    if (idx === play.correct) {
       setCarrots(c => c + 1);
       setStatus('correct');
     } else {
@@ -116,7 +123,7 @@ const RabbitHopGame = ({ questions }) => {
     return (
       <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
-          <LottieSticker data={duckDeleteAnimation} style={{ width: 110, height: 110 }} />
+          <LottieSticker data={duckWinAnimation} style={{ width: 110, height: 110 }} />
         </div>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-rose)', margin: '0 0 6px 0' }}>
           The rabbit is out!
@@ -163,8 +170,8 @@ const RabbitHopGame = ({ questions }) => {
       <RabbitHop3D
         ref={sceneRef}
         question={question.question}
-        options={question.options}
-        correct={question.correct}
+        options={play.options}
+        correct={play.correct}
         questionIndex={currentIdx + 1}
         totalQuestions={questions.length}
         state={status}
@@ -263,7 +270,7 @@ const MeteorDefenseGame = ({ questions }) => {
     return (
       <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
-          <LottieSticker data={duckDeleteAnimation} style={{ width: 110, height: 110 }} />
+          <LottieSticker data={duckWinAnimation} style={{ width: 110, height: 110 }} />
         </div>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-rose)', margin: '0 0 6px 0' }}>
           The meteor struck the Earth!
@@ -393,7 +400,7 @@ const SaveTheManGame = ({ questions }) => {
     return (
       <div className="glass-card" style={{ padding: '28px', textAlign: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
-          <LottieSticker data={duckDeleteAnimation} style={{ width: 110, height: 110 }} />
+          <LottieSticker data={duckWinAnimation} style={{ width: 110, height: 110 }} />
         </div>
         <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-rose)', margin: '0 0 6px 0' }}>
           The man fell into the acid!
@@ -450,7 +457,7 @@ const SaveTheManGame = ({ questions }) => {
   );
 };
 
-const Games = ({ username = 'Explorer' }) => {
+const Games = ({ username = 'Explorer', initialQuestions = null, initialMeta = null, onClearExternal = null, offline = false }) => {
   void username;
   const [subject, setSubject] = useState('Physics');
   const [topic, setTopic] = useState('');
@@ -461,6 +468,14 @@ const Games = ({ username = 'Explorer' }) => {
   const [view, setView] = useState('menu'); // 'menu' | 'setup' | 'playing'
   const [selected, setSelected] = useState(null); // 'rabbit' | 'meteor'
   const [gameKey, setGameKey] = useState(0);
+  const [external, setExternal] = useState(null); // quiz loaded from a QR scan
+  const [aiNotice, setAiNotice] = useState(false);
+
+  useEffect(() => {
+    if (Array.isArray(initialQuestions) && initialQuestions.length > 0) {
+      setExternal({ questions: initialQuestions, meta: initialMeta || null });
+    }
+  }, [initialQuestions, initialMeta]);
 
   const gameMeta = {
     rabbit: {
@@ -489,7 +504,13 @@ const Games = ({ username = 'Explorer' }) => {
   const openSetup = (game) => {
     setError('');
     setSelected(game);
-    setView('setup');
+    if (external && external.questions.length > 0) {
+      // Quiz already loaded from a QR scan -> skip AI setup, play right away
+      setQuestions(external.questions);
+      setView('playing');
+    } else {
+      setView('setup');
+    }
   };
 
   const backToMenu = () => {
@@ -497,6 +518,22 @@ const Games = ({ username = 'Explorer' }) => {
     setSelected(null);
     setQuestions(null);
     setGameKey(k => k + 1);
+  };
+
+  const clearExternal = () => {
+    setExternal(null);
+    setQuestions(null);
+    setView('menu');
+    setSelected(null);
+    if (onClearExternal) onClearExternal();
+  };
+
+  const handleUseAI = () => {
+    clearExternal();
+    if (offline) {
+      setAiNotice(true);
+      setTimeout(() => setAiNotice(false), 7000);
+    }
   };
 
   const startGame = async (e) => {
@@ -571,6 +608,11 @@ const Games = ({ username = 'Explorer' }) => {
         <button type="submit" className="btn-primary" disabled={loading} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px', fontSize: '0.92rem' }}>
           {loading ? <><Loader size={16} className="spin" /> Generating questions...</> : <><Swords size={16} /> {meta.startLabel}</>}
         </button>
+        {offline && (
+          <p style={{ fontSize: '0.72rem', color: 'var(--accent-amber)', margin: 0, display: 'flex', alignItems: 'center', gap: '6px', lineHeight: 1.4 }}>
+            <AlertTriangle size={13} /> Offline: AI questions are generated online, so this needs an internet connection. Scan a QR quiz and play it as a game here instead.
+          </p>
+        )}
       </form>
     );
   };
@@ -598,6 +640,34 @@ const Games = ({ username = 'Explorer' }) => {
       {/* STEP 1 — pick a game */}
       {view === 'menu' && (
         <>
+          {external && (
+            <div className="glass-card" style={{ padding: '16px 18px', borderColor: 'var(--accent-emerald)', background: 'rgba(34, 197, 94, 0.06)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <QrCode size={18} color="var(--accent-emerald)" />
+                  <div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>Quiz loaded from QR scan</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                      {external.meta?.title || 'Scanned quiz'} · {external.questions.length} questions — pick any game below to play it
+                    </div>
+                  </div>
+                </div>
+                <button onClick={handleUseAI} style={{ background: 'none', border: '1px solid var(--glass-border)', color: 'var(--text-muted)', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', borderRadius: '10px', padding: '8px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Settings2 size={13} /> Use AI instead
+                </button>
+              </div>
+            </div>
+          )}
+          {aiNotice && (
+            <div className="glass-card" style={{ padding: '14px 16px', borderColor: 'var(--accent-amber)', background: 'rgba(245, 158, 11, 0.08)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <AlertTriangle size={16} color="var(--accent-amber)" />
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-primary)', margin: 0, lineHeight: 1.4 }}>
+                  AI question generation needs an <strong>internet connection</strong>. Offline? Scan a teacher's QR quiz and pick any game to play it right here.
+                </p>
+              </div>
+            </div>
+          )}
           {Object.keys(gameMeta).map((key) => {
             const meta = gameMeta[key];
             const Icon = meta.icon;

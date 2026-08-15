@@ -3,6 +3,7 @@ import { Plus, Trash2, QrCode, Camera, X, Download, Play, CheckCircle, XCircle, 
 import QRCode from 'qrcode';
 import LottieRaw from 'lottie-react';
 import duckWinAnimation from '../lottie/duckwin.json';
+import { storePendingGameQuiz } from '../lib/gameQuizBridge';
 const Lottie = LottieRaw.default || LottieRaw;
 const duckWinData = duckWinAnimation.default || duckWinAnimation;
 
@@ -262,7 +263,7 @@ const QuizScanner = ({ onBack, username }) => {
         (decodedText) => {
           const data = decompressPayload(decodedText);
           if (data && validatePayload(data)) {
-            scanner.stop().catch(() => {});
+            try { scanner.stop().catch(() => {}); } catch { /* already stopped */ }
             setScannerActive(false);
             setQuizData(data);
             setMode('preview');
@@ -280,7 +281,10 @@ const QuizScanner = ({ onBack, username }) => {
 
   const stopScanner = useCallback(() => {
     if (scannerRef.current) {
-      scannerRef.current.stop().catch(() => {});
+      try {
+        scannerRef.current.stop().catch(() => {});
+      } catch { /* scanner not running or paused */ }
+      scannerRef.current = null;
       setScannerActive(false);
     }
   }, []);
@@ -309,6 +313,11 @@ const QuizScanner = ({ onBack, username }) => {
         return prev - 1;
       });
     }, 1000);
+  };
+
+  const playAsGame = () => {
+    if (!quizData) return;
+    storePendingGameQuiz(quizData);
   };
 
   useEffect(() => {
@@ -366,7 +375,7 @@ const QuizScanner = ({ onBack, username }) => {
         } else {
           setScanError('Invalid QR Code — not a VigyanSathi quiz.');
         }
-        scanner.clear();
+        try { scanner.clear(); } catch { /* not running */ }
       } catch (err) {
         setScanError('Could not decode QR from this image. Try a clearer photo.');
       }
@@ -479,6 +488,13 @@ const QuizScanner = ({ onBack, username }) => {
           <button onClick={startQuiz} className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '14px', fontSize: '0.95rem' }}>
             <Play size={18} /> {isChallenge ? 'Accept Challenge & Start' : 'Start Quiz'}
           </button>
+
+          <button onClick={playAsGame} style={{ marginTop: '12px', width: '100%', justifyContent: 'center', padding: '14px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: '1.5px solid var(--accent-emerald)', color: 'var(--accent-emerald)', borderRadius: '12px', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <Swords size={18} /> Play as a Game
+          </button>
+          <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '8px 0 0 0' }}>
+            Play this same quiz inside a 3D game — works fully offline.
+          </p>
         </div>
       </div>
     );

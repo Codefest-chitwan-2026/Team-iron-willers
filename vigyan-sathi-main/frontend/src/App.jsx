@@ -19,6 +19,7 @@ import Admin from './screens/Admin';
 import LiveHub from './screens/LiveHub';
 import Resources from './screens/Resources';
 import { API_BASE, getToken, getUser, setSession, clearSession, authFetch } from './lib/api';
+import { getPendingGameQuiz, clearPendingGameQuiz, PLAY_AS_GAME_EVENT } from './lib/gameQuizBridge';
 
 const LOCAL_MOCK_QUESTIONS = [
   {
@@ -87,6 +88,7 @@ function App() {
   const [apiChecked, setApiChecked] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [pendingGameQuiz, setPendingGameQuiz] = useState(getPendingGameQuiz);
 
   // Online/Offline detection
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -98,7 +100,7 @@ function App() {
   const isOfflineMode = forceOffline || !isOnline || (apiChecked && !apiOnline);
 
   // Tabs that still work when offline
-  const OFFLINE_TABS = ['home', 'simulation', 'qr'];
+  const OFFLINE_TABS = ['home', 'simulation', 'qr', 'game'];
 
   const enterOfflineMode = () => {
     setForceOffline(true);
@@ -307,6 +309,17 @@ function App() {
       return () => clearInterval(poll);
     }
   }, [isOnline]);
+
+  // "Play as a Game" launched from the QR quiz scanner -> load quiz into Games
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.detail) setPendingGameQuiz(e.detail);
+      setActiveTab('game');
+      window.history.pushState({}, '', '/game');
+    };
+    window.addEventListener(PLAY_AS_GAME_EVENT, handler);
+    return () => window.removeEventListener(PLAY_AS_GAME_EVENT, handler);
+  }, []);
 
   const changeTab = (tab) => {
     if (isOfflineMode && !OFFLINE_TABS.includes(tab)) {
@@ -687,8 +700,17 @@ function App() {
             <OfflineQR username={username || 'Student'} offline={isOfflineMode} />
           )}
 
-          {activeTab === 'game' && !isOfflineMode && (
-            <Games username={username || 'Student'} />
+          {activeTab === 'game' && (
+            <Games
+              username={username || 'Student'}
+              offline={isOfflineMode}
+              initialQuestions={pendingGameQuiz?.questions}
+              initialMeta={pendingGameQuiz?.meta}
+              onClearExternal={() => {
+                setPendingGameQuiz(null);
+                clearPendingGameQuiz();
+              }}
+            />
           )}
 
           {activeTab === 'resources' && !isOfflineMode && (

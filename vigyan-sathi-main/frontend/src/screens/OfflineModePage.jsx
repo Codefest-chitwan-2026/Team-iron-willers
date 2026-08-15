@@ -1,5 +1,5 @@
 import React from 'react';
-import { WifiOff, Compass, QrCode, RefreshCw, Wifi } from 'lucide-react';
+import { WifiOff, Compass, QrCode, RefreshCw, Wifi, Swords } from 'lucide-react';
 import LottieRaw from 'lottie-react';
 import duckHelloAnimation from '../lottie/duck-hello.json';
 const Lottie = LottieRaw.default || LottieRaw;
@@ -21,6 +21,15 @@ const OfflineModePage = ({ setActiveTab, onExit = null }) => {
       <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 22px 0' }}>
         You can still explore the <strong>2D/3D Science Labs</strong> and build/share <strong>QR Quizzes</strong> — both work fully offline.
       </p>
+
+      <div style={{ padding: '12px 14px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.35)', margin: '0 0 18px 0', textAlign: 'left' }}>
+        <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-primary)', lineHeight: 1.45, display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+          <Swords size={15} color="var(--accent-amber)" style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>
+            <strong>Games & AI question generator</strong> need an internet connection, so they stay disabled offline. Instead, scan a teacher's QR quiz in the QR Quiz Center and play it as a 3D game — fully offline.
+          </span>
+        </p>
+      </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <button className="btn-primary" style={{ padding: '14px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }} onClick={() => setActiveTab('simulation')}>
