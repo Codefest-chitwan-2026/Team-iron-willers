@@ -1,0 +1,11 @@
+a# Root gitignore for VigyanSathi
+node_modules/
+.wrangler/
+dist/
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.DS_Store
+*.log

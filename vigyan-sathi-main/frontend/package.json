@@ -1,0 +1,30 @@
+{
+  "name": "vigyansathi-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "html5-qrcode": "^2.3.8",
+    "lottie-react": "^2.4.0",
+    "lucide-react": "^0.435.0",
+    "matter-js": "^0.20.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.52.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.4",
+    "vite": "^8.2.0",
+    "wrangler": "^4.122.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "vigyansathi-backend",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker backend for VigyanSathi",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^3.60.0"
+  }
+}
