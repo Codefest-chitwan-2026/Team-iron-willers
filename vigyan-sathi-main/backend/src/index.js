@@ -706,10 +706,20 @@ export default {
         const targetRole = role === 'admin' ? 'admin' : 'student';
         const prefix = targetRole === 'admin' ? 'ADM' : 'STU';
 
-        const { results } = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").all();
-        const count = (results[0]?.c || 0) + 1;
+        // Find the next free Student ID. Counting users + 1 collides once a
+        // user is deleted, so loop until we hit an ID that does not exist.
+        const { results: idResults } = await env.DB.prepare(
+          "SELECT student_id FROM users WHERE student_id LIKE ?"
+        ).bind(`${prefix}%`).all();
+        const usedIds = new Set((idResults || []).map(r => r.student_id));
 
-        const studentId = generateStudentId(prefix, count);
+        let seq = 1;
+        let studentId = generateStudentId(prefix, seq);
+        while (usedIds.has(studentId)) {
+          seq += 1;
+          studentId = generateStudentId(prefix, seq);
+        }
+
         const defaultPassword = generateDefaultPassword();
         const salt = randomSalt();
         const hash = await hashPassword(defaultPassword, salt);
