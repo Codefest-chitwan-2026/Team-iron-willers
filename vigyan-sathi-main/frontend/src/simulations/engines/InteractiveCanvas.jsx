@@ -1,5 +1,25 @@
 import React, { useEffect, useRef } from 'react';
 
+/**
+ * InteractiveCanvas, the engine behind the "premium" simulations.
+ *
+ * Unlike the older draw(params) engines, this one is built for *direct
+ * manipulation*: it hands the simulation a mutable `state` object, a render
+ * loop, and real pointer events (mouse + touch) in CSS-pixel canvas space, so
+ * a sim can let the user grab a cannon, drag a charge, or throw a bob.
+ *
+ * Callbacks (all optional):
+ *   onInit(env)                 -> returns the initial mutable state object.
+ *                                  Re-run on mount and whenever resetKey changes.
+ *   onFrame(state, env)         -> physics step; env.dt is seconds since last frame.
+ *                                  Only called while `running`.
+ *   onDraw(ctx, state, env)     -> render every frame.
+ *   onPointer(type, pt, state, env) -> type is 'down' | 'move' | 'up';
+ *                                  pt = { x, y } in CSS px. Return true from a
+ *                                  'down' handler to capture the pointer for dragging.
+ *
+ * env = { W, H, dt, pointer: { x, y, down } }
+ */
 const InteractiveCanvas = ({
   onInit, onFrame, onDraw, onPointer,
   running = true, resetKey = 0, height = 340,
@@ -15,6 +35,7 @@ const InteractiveCanvas = ({
   const runningRef = useRef(running);
   runningRef.current = running;
 
+  // (Re)initialise the simulation state on mount and on resetKey change.
   useEffect(() => {
     const canvas = canvasRef.current;
     const rect = canvas.getBoundingClientRect();

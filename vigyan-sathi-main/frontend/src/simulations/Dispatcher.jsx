@@ -1,9 +1,6 @@
 import React, { useState, Suspense } from 'react';
 import { Play, Pause, RotateCcw, X, FlaskConical, TestTube, Beaker, Maximize2, Minimize2, Loader, Zap, Compass } from 'lucide-react';
 import { SIMS, getSimComponent } from './registry';
-import LottieSticker from '../components/LottieSticker';
-import pikachuAnimation from '../lottie/Pikachu.json';
-import searchDuckAnimation from '../lottie/searchduck.json';
 
 const buildDefaultParams = (controls = []) => controls.reduce((acc, c) => ({ ...acc, [c.key]: c.default }), {});
 
@@ -87,25 +84,11 @@ const SimulationsDispatcher = ({ searchQuery = '' }) => {
         </div>
       )}
 
-      {/* Global Search Banner */}
-      {query && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--glass-inner-bg)', border: '1px solid var(--glass-border)', borderRadius: '14px' }}>
-          <div style={{ width: '36px', height: '36px', flexShrink: 0 }}>
-            <LottieSticker data={searchDuckAnimation} style={{ width: '36px', height: '36px' }} />
-          </div>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-            Searching <strong style={{ color: 'var(--accent-blue)' }}>"{searchQuery}"</strong> across Physics, Chemistry & Maths labs…
-          </span>
-        </div>
-      )}
-
       {/* Simulation Soundboard Grid (2 per row on Mobile, 4 on Desktop) */}
       <div className="sim-grid stagger" key={query ? 'search' : subject}>
         {filteredSims.length === 0 ? (
-          <div className="glass-card" style={{ gridColumn: '1 / -1', padding: '36px 24px', textAlign: 'center' }}>
-            <div style={{ width: '110px', height: '110px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px auto' }}>
-              <LottieSticker data={pikachuAnimation} style={{ width: '110px', height: '110px' }} />
-            </div>
+          <div className="glass-card" style={{ gridColumn: '1 / -1', padding: '40px', textAlign: 'center' }}>
+            <Compass size={36} color="var(--text-muted)" style={{ margin: '0 auto 12px auto', display: 'block', opacity: 0.5 }} />
             <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>No Simulations Found</h4>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
               No laboratory experiments matching your search query.

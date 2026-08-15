@@ -1,5 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 
+/**
+ * Reusable 2D graph engine. Gives the consumer a `draw(ctx, helpers, params, t)`
+ * callback where `helpers` exposes `toPx(x, y)` (data -> pixel space), an
+ * `axes()` gridline/origin renderer, and the current pixel dimensions.
+ */
 const PlotEngine = ({ draw, running = true, resetKey = 0, params = {}, height = 340, xRange = [-10, 10], yRange = [-10, 10] }) => {
   const canvasRef = useRef(null);
   const paramsRef = useRef(params);

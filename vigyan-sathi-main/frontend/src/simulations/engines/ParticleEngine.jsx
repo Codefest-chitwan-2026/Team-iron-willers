@@ -1,5 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 
+/**
+ * Reusable 2D particle-system engine on a plain canvas.
+ * `init(params)` -> particle array (runs on mount and on resetKey change).
+ * `step(particles, dt, params, { W, H })` mutates particles each tick.
+ * `draw(ctx, particles, W, H, params)` renders each tick.
+ */
 const ParticleEngine = ({ init, step, draw, running = true, resetKey = 0, params = {}, height = 340 }) => {
   const canvasRef = useRef(null);
   const particlesRef = useRef([]);

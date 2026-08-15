@@ -1,6 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import Matter from 'matter-js';
 
+/**
+ * Reusable Matter.js rigid-body engine wrapper.
+ * Consumers pass a `setup(Matter, world, engine, { width, height })` callback
+ * that builds bodies/constraints once. The engine owns the render/run loop
+ * and fully tears itself down on unmount or when `resetKey` changes.
+ */
 const MatterEngine = ({ setup, running = true, resetKey = 0, height = 340, background = '#0b1220' }) => {
   const sceneRef = useRef(null);
   const runnerRef = useRef(null);
